@@ -171,14 +171,14 @@ $('aimZone').onpointermove=e=>{if(e.pointerId!==lookId)return;rotate(e.clientX-l
 $('aimZone').onpointerup=$('aimZone').onpointercancel=e=>{if(e.pointerId===lookId)lookId=null;};
 for(const [el,k] of [['fire','f'],['jump','j'],['reload','r']]){
  const b=$(el);let fx,fy;
- b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);ctl[k]=true;fx=e.clientX;fy=e.clientY;const t=performance.now()+90;if(k==='f'){fireUntil=t;firePending=true;}if(k==='j'){jumpUntil=t;jumpPending=true;}if(k==='r'){reloadUntil=t;reloadPending=true;}};
+ b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);ctl[k]=true;fx=e.clientX;fy=e.clientY;const t=performance.now()+90;if(k==='f'){fireUntil=t;firePending=true;}if(k==='j'){jumpUntil=t;jumpPending=true;}if(k==='r'){reloadUntil=t;reloadPending=true;}if(mode==='client'&&isPlay()){command(readInput(performance.now(),0));lastInput=performance.now();}};
  if(k==='f')b.onpointermove=e=>{if(!ctl.f)return;rotate(e.clientX-fx,e.clientY-fy);fx=e.clientX;fy=e.clientY;};
  b.onpointerup=b.onpointercancel=()=>ctl[k]=false;
 }
-for(const [el,k] of [['aim','ads'],['sprint','s'],['crouch','c']])$(el).onclick=()=>{ctl[k]=!ctl[k];if(k==='c'&&ctl.c)ctl.s=false;if(k==='s'&&ctl.s)ctl.c=false;$(el).classList.toggle('sel',ctl[k]);};
+for(const [el,k] of [['aim','ads'],['sprint','s'],['crouch','c']])$(el).onpointerdown=()=>{ctl[k]=!ctl[k];if(k==='c'&&ctl.c)ctl.s=false;if(k==='s'&&ctl.s)ctl.c=false;$(el).classList.toggle('sel',ctl[k]);};
 window.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.code==='Escape'){window.backAction();return;}if(!isPlay()||modal())return;
  keys.add(e.code);if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code))e.preventDefault();
- if(!e.repeat){if(e.code==='KeyT')openChat();if(e.code==='KeyC')$('crouch').click();if(e.code==='KeyQ')$('aim').click();if(e.code==='Tab')$('board').click();}
+ if(!e.repeat){if(e.code==='KeyT')openChat();if(e.code==='KeyC')$('crouch').onpointerdown();if(e.code==='KeyQ')$('aim').onpointerdown();if(e.code==='Tab')$('board').click();}
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
 window.addEventListener('blur',()=>{controlsOff();stickX=stickZ=0;lookId=stickId=null;});
@@ -187,10 +187,25 @@ function readInput(now,dt){const p=state?.p.find(q=>q.id===id);if(!p)return null
  if(keys.has('ArrowLeft'))ctl.yaw+=dt*1.9;if(keys.has('ArrowRight'))ctl.yaw-=dt*1.9;
  if(keys.has('ArrowUp'))ctl.pitch=clamp(ctl.pitch+dt*1.6,-1.25,1.25);if(keys.has('ArrowDown'))ctl.pitch=clamp(ctl.pitch-dt*1.6,-1.25,1.25);
  return {t:'input',life:p.life,x:clamp(stickX+Number(keys.has('KeyD'))-Number(keys.has('KeyA')),-1,1),z:clamp(stickZ+Number(keys.has('KeyW'))-Number(keys.has('KeyS')),-1,1),yaw:ctl.yaw,pitch:ctl.pitch,c:ctl.c,s:ctl.s||keys.has('ShiftLeft'),ads:ctl.ads,f:firePending||ctl.f||now<fireUntil||keys.has('KeyF'),j:jumpPending||ctl.j||now<jumpUntil||keys.has('Space'),r:reloadPending||ctl.r||now<reloadUntil||keys.has('KeyR')};}
+const sensor=window.ArenaGyro;
+const gyro=$('gyro'),gain=$('gain');
+gyro.value=localStorage.getItem('bw.gyro')||'off';
+gain.value=localStorage.getItem('bw.gain')||100;
+function saveGyro(){localStorage.setItem('bw.gyro',gyro.value);localStorage.setItem('bw.gain',gain.value);$('gainOut').textContent=gain.value+'%';}
+gyro.disabled=!sensor?.available();if(gyro.disabled){gyro.value='off';gyro.options[0].text='Sensor unavailable';}
+gyro.onchange=gain.oninput=saveGyro;saveGyro();
+let tracking=false;
+function gyroFrame(){
+ const enabled=!!sensor&&!gyro.disabled&&isPlay()&&!modal()&&(gyro.value==='always'||(gyro.value==='ads'&&ctl.ads));
+ if(enabled!==tracking){tracking=enabled;sensor?.enable(enabled);}
+ if(!enabled)return;
+ const [yaw,pitch]=sensor.consume().split(',').map(Number),scale=Number(gain.value)/100;
+ if(Number.isFinite(yaw)&&Number.isFinite(pitch)){ctl.yaw+=yaw*scale;ctl.pitch=clamp(ctl.pitch+pitch*scale,-1.25,1.25);}
+}
 let previous=performance.now();
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(.10,(now-previous)/1000);previous=now;simTime+=dt;
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.10,(now-previous)/1000);previous=now;simTime+=dt;gyroFrame();
  if(isPlay()){
-  const input=readInput(now,dt);if(input&&(match||now-lastInput>=40)){command(input);lastInput=now;if(!match)firePending=jumpPending=reloadPending=false;}
+  const input=readInput(now,dt);if(input&&(match||now-lastInput>=25)){command(input);lastInput=now;if(!match)firePending=jumpPending=reloadPending=false;}
   if(match){acc+=dt;while(acc>=1/40){if(mode==='practice'){
     const bot=match.p.get(1),human=match.p.get(0);if(bot&&human){bot.input=botInput(bot,human,simTime);bot.idle=0;}}
    match.tick(1/40);firePending=jumpPending=reloadPending=false;acc-=1/40;

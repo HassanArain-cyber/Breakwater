@@ -1,8 +1,8 @@
 export const guns=[
- {name:'M4',type:'Carbine',mag:30,gap:.125,damage:25,reload:1.65,zoom:47},
- {name:'AKM',type:'Assault rifle',mag:24,gap:.16,damage:34,reload:1.95,zoom:46},
- {name:'M24',type:'Bolt action',mag:6,gap:.84,damage:72,reload:2.05,zoom:26},
- {name:'AWM',type:'Precision rifle',mag:4,gap:1.25,damage:100,reload:2.65,zoom:20}
+ {name:'M4',type:'Carbine',mag:30,gap:.125,damage:18,reload:1.65,zoom:47},
+ {name:'AKM',type:'Assault rifle',mag:24,gap:.16,damage:23,reload:1.95,zoom:46},
+ {name:'M24',type:'Bolt action',mag:6,gap:.84,damage:42,reload:2.05,zoom:26},
+ {name:'AWM',type:'Precision rifle',mag:4,gap:1.25,damage:58,reload:2.65,zoom:20}
 ];
 // Collision and rendering share the same dock plan. Dimensions are game units.
 export const blocks=[];

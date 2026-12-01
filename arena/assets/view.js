@@ -10,7 +10,7 @@ let seed=73411;const rng=()=>((seed=seed*16807%2147483647)-1)/2147483646;
 export class View{
  constructor(canvas){
   this.r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false});
-  this.r.shadowMap.enabled=true;this.r.shadowMap.type=T.PCFSoftShadowMap;
+  this.r.shadowMap.enabled=true;this.r.shadowMap.type=T.PCFSoftShadowMap;this.r.shadowMap.autoUpdate=false;this.lastShadow=-1;
   this.r.outputColorSpace=T.SRGBColorSpace;this.r.toneMapping=T.ACESFilmicToneMapping;this.r.toneMappingExposure=1.10;
   this.scene=new T.Scene();this.scene.background=color(0xa7bac0);this.scene.fog=new T.FogExp2(0xa5b4b4,.007);
   this.cam=new T.PerspectiveCamera(68,1,.045,300);this.scene.add(this.cam);
@@ -200,6 +200,7 @@ export class View{
    this.lobbyModel.position.set(.65,0,23.1);this.lobbyModel.rotation.y=3.43;this.hero?.mixer.update(dt);this.hero?.pose(-.14);
    this.cam.fov=48;this.cam.position.set(2.15+Math.sin(this.t*.1)*.16,1.34,25.85);this.cam.lookAt(1.16,1.15,22.4);
   }
+  if(this.r.shadowMap.enabled&&this.t-this.lastShadow>(this.quality==='High'?.065:.14)){this.r.shadowMap.needsUpdate=true;this.lastShadow=this.t;}
   this.wasActive=active;this.cam.updateProjectionMatrix();this.r.render(this.scene,this.cam);
  }
 }

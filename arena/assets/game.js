@@ -11,7 +11,25 @@ let size=2,choice=0,mode='home',sock=null,match=null,state=null,id=-1,oldLife=0,
 let ctl={x:0,z:0,yaw:0,pitch:0,f:false,r:false,j:false,c:false,s:false,ads:false};
 let logs=[],keys=new Set(),audio=null,simTime=0,acc=0,screenBusy=false;
 function beep(freq,len,volume,wave='sine'){if(!audio||!prefs.sound)return;try{const src=audio.createOscillator(),g=audio.createGain();src.type=wave;src.frequency.setValueAtTime(freq,audio.currentTime);src.frequency.exponentialRampToValueAtTime(Math.max(35,freq*.26),audio.currentTime+len);g.gain.setValueAtTime(volume,audio.currentTime);g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+len);src.connect(g);g.connect(audio.destination);src.start();src.stop(audio.currentTime+len);}catch{}}
-document.addEventListener('pointerdown',()=>{try{if(!audio)audio=new AudioContext();if(audio.state==='suspended')audio.resume();}catch{}},{passive:true});
+const sounds=['m4','akm','m24','awm'].map(n=>fetch(n+'.wav').then(r=>r.arrayBuffer()));
+let clips=[],preparing=false;
+function unlock(){
+ try{
+  if(!audio)audio=new AudioContext({latencyHint:'interactive'});
+  if(audio.state==='suspended')audio.resume().catch(()=>{});
+  if(!preparing){preparing=true;sounds.forEach((promise,i)=>promise.then(bytes=>audio.decodeAudioData(bytes.slice(0))).then(buffer=>clips[i]=buffer).catch(()=>{}));}
+ }catch{}
+}
+document.addEventListener('pointerdown',unlock,{passive:true});
+document.addEventListener('touchend',unlock,{passive:true});
+function gunshot(who){
+ const clip=clips[who?.gun];if(!clip||!prefs.sound||!audio)return;
+ const me=state?.p.find(p=>p.id===id),own=who.id===id;
+ const src=audio.createBufferSource(),volume=audio.createGain();
+ src.buffer=clip;src.playbackRate.value=.97+Math.random()*.06;
+ volume.gain.value=own?.57:.32/(1+.065*Math.hypot(who.x-(me?.x??0),who.z-(me?.z??0)));
+ src.connect(volume);volume.connect(audio.destination);src.onended=()=>{src.disconnect();volume.disconnect();};src.start();
+}
 let searchVersion=0;
 function show(which){if(which!==panel)searchVersion++;for(const k of ['home','join','room','settings'])$(k).hidden=k!==which;panel=which;$('error').textContent='';}
 function notice(s){clearTimeout(toastTimer);$('toast').textContent=s;toastTimer=setTimeout(()=>$('toast').textContent='',2600);}
@@ -58,7 +76,7 @@ function receive(m){
    $('respawn').textContent=me.hp<=0?'Respawning in '+Math.max(1,Math.ceil(me.respawn)):'';$('scope').classList.toggle('on',!!(me.hp&&ctl.ads&&me.gun>=2));
    for(const [el,key] of [['aim','ads'],['sprint','s'],['crouch','c']])$(el).classList.toggle('sel',ctl[key]);
   }
- }else if(m.t==='shot'){const who=state?.p.find(p=>p.id===m.id);view.shot(who,m.end,m.id===id);beep(m.id===id?128:92,.085,m.id===id?.16:.045,'sawtooth');
+ }else if(m.t==='shot'){const who=state?.p.find(p=>p.id===m.id);view.shot(who,m.end,m.id===id);gunshot(who);
   if(m.hit&&m.id===id){$('hitmark').style.opacity='1';clearTimeout(hitTimer);hitTimer=setTimeout(()=>$('hitmark').style.opacity='0',140);beep(580,.06,.075);}}
  else if(m.t==='frag'){feed(m.from+'  ›  '+m.to);}
  else if(m.t==='chat'){logs.push(m);if(logs.length>35)logs.shift();const line=document.createElement('div');line.textContent=`[${m.scope}] ${m.n} · ${m.text}`;$('messages').append(line);if($('messages').children.length>35)$('messages').firstChild.remove();$('messages').scrollTop=$('messages').scrollHeight;if($('chat').hidden)notice(m.n+' · '+m.text);}
@@ -161,27 +179,57 @@ let stickId=null,lookId=null,lx=0,ly=0,stickX=0,stickZ=0,fireUntil=0,jumpUntil=0
 function stickMove(e){const r=$('stick').getBoundingClientRect(),rad=r.width*.38;
  let x=(e.clientX-r.left-r.width/2)/rad,y=(e.clientY-r.top-r.height/2)/rad,l=Math.max(1,Math.hypot(x,y));
  stickX=x/l;stickZ=-y/l;$('stick').firstElementChild.style.transform='translate('+stickX*rad*.74+'px,'+(-stickZ)*rad*.74+'px)';}
-$('stick').onpointerdown=e=>{if(stickId!==null)return;stickId=e.pointerId;$('stick').setPointerCapture(stickId);stickMove(e)};
+$('stick').onpointerdown=e=>{if(stickId!==null)return;stickId=e.pointerId;if(!e.touch)$('stick').setPointerCapture(stickId);stickMove(e)};
 $('stick').onpointermove=e=>{if(e.pointerId===stickId)stickMove(e)};
 function endStick(e){if(e.pointerId===stickId){stickId=null;stickX=stickZ=0;$('stick').firstElementChild.style.transform='';}}
 $('stick').onpointerup=$('stick').onpointercancel=endStick;
 function rotate(dx,dy){const f=.0024*prefs.sens/95*(ctl.ads?.48:1);ctl.yaw-=dx*f;ctl.pitch=clamp(ctl.pitch-dy*f,-1.25,1.25);}
-$('aimZone').onpointerdown=e=>{if(lookId!==null)return;lookId=e.pointerId;lx=e.clientX;ly=e.clientY;$('aimZone').setPointerCapture(lookId);};
+$('aimZone').onpointerdown=e=>{if(lookId!==null)return;lookId=e.pointerId;lx=e.clientX;ly=e.clientY;if(!e.touch)$('aimZone').setPointerCapture(lookId);};
 $('aimZone').onpointermove=e=>{if(e.pointerId!==lookId)return;rotate(e.clientX-lx,e.clientY-ly);lx=e.clientX;ly=e.clientY;};
 $('aimZone').onpointerup=$('aimZone').onpointercancel=e=>{if(e.pointerId===lookId)lookId=null;};
 for(const [el,k] of [['fire','f'],['jump','j'],['reload','r']]){
  const b=$(el);let fx,fy;
- b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);ctl[k]=true;fx=e.clientX;fy=e.clientY;const t=performance.now()+90;if(k==='f'){fireUntil=t;firePending=true;}if(k==='j'){jumpUntil=t;jumpPending=true;}if(k==='r'){reloadUntil=t;reloadPending=true;}if(mode==='client'&&isPlay()){command(readInput(performance.now(),0));lastInput=performance.now();}};
+ b.onpointerdown=e=>{if(!e.touch)b.setPointerCapture(e.pointerId);ctl[k]=true;fx=e.clientX;fy=e.clientY;const t=performance.now()+90;if(k==='f'){fireUntil=t;firePending=true;}if(k==='j'){jumpUntil=t;jumpPending=true;}if(k==='r'){reloadUntil=t;reloadPending=true;}if(mode==='client'&&isPlay()){command(readInput(performance.now(),0));lastInput=performance.now();}};
  if(k==='f')b.onpointermove=e=>{if(!ctl.f)return;rotate(e.clientX-fx,e.clientY-fy);fx=e.clientX;fy=e.clientY;};
  b.onpointerup=b.onpointercancel=()=>ctl[k]=false;
 }
 for(const [el,k] of [['aim','ads'],['sprint','s'],['crouch','c']])$(el).onpointerdown=()=>{ctl[k]=!ctl[k];if(k==='c'&&ctl.c)ctl.s=false;if(k==='s'&&ctl.s)ctl.c=false;$(el).classList.toggle('sel',ctl[k]);};
+// Android dispatches every contact through changedTouches, including secondary fingers.
+const fingers=new Map();
+const touchControls=new Set(['stick','aimZone','fire','jump','reload','aim','sprint','crouch']);
+const hud=$('hud');
+for(const type of ['touchstart','touchmove','touchend','touchcancel']){
+ hud.addEventListener(type,e=>{
+  let used=false;
+  for(const t of e.changedTouches){
+   let target=fingers.get(t.identifier);
+   if(type==='touchstart'){
+    target=t.target.closest('#stick,#aimZone,.ctrl');
+    if(!target||!touchControls.has(target.id)||[...fingers.values()].includes(target))continue;
+    fingers.set(t.identifier,target);
+   }
+   if(!target)continue;used=true;
+   const pointer={pointerId:t.identifier,clientX:t.clientX,clientY:t.clientY,touch:true};
+   if(type==='touchstart')target.onpointerdown?.(pointer);
+   else if(type==='touchmove')target.onpointermove?.(pointer);
+   else{target.onpointerup?.(pointer);fingers.delete(t.identifier);}
+  }
+  if(used&&e.cancelable)e.preventDefault();
+ },{passive:false});
+}
+for(const id of touchControls){
+ const el=$(id);
+ for(const k of ['onpointerdown','onpointermove','onpointerup','onpointercancel']){
+  const original=el[k];if(original)el[k]=e=>{if(e?.pointerType!=='touch')original(e);};
+ }
+}
+hud.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.code==='Escape'){window.backAction();return;}if(!isPlay()||modal())return;
  keys.add(e.code);if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code))e.preventDefault();
  if(!e.repeat){if(e.code==='KeyT')openChat();if(e.code==='KeyC')$('crouch').onpointerdown();if(e.code==='KeyQ')$('aim').onpointerdown();if(e.code==='Tab')$('board').click();}
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
-window.addEventListener('blur',()=>{controlsOff();stickX=stickZ=0;lookId=stickId=null;});
+window.addEventListener('blur',()=>{controlsOff();fingers.clear();stickX=stickZ=0;lookId=stickId=null;});
 function readInput(now,dt){const p=state?.p.find(q=>q.id===id);if(!p)return null;
  if(modal())return {t:'input',life:p.life,yaw:ctl.yaw,pitch:ctl.pitch};
  if(keys.has('ArrowLeft'))ctl.yaw+=dt*1.9;if(keys.has('ArrowRight'))ctl.yaw-=dt*1.9;

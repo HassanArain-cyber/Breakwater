@@ -59,7 +59,7 @@ export class Match{
   this.p.set(id,p);this.spawn(p);return true;
  }
  spawn(p){const slots=[...this.p.values()].filter(q=>q.team===p.team),i=(Math.max(0,slots.indexOf(p))+p.deaths)%3,sign=p.team===0?1:-1;
-  Object.assign(p,{x:[0,-8,8][i]*sign,z:25.3*sign,y:0,vy:0,yaw:p.team?Math.PI:0,pitch:0,crouch:false,moving:false,sprint:false,hp:100,ammo:guns[p.gun].mag,cool:0,fireBuffer:0,reloading:0,respawn:0,shield:1.25,jheld:false,input:{},life:(p.life||0)+1});
+  Object.assign(p,{x:[0,-8,8][i]*sign,z:25.3*sign,y:0,vy:0,yaw:p.team?Math.PI:0,pitch:0,crouch:false,moving:false,sprint:false,hp:100,ammo:guns[p.gun].mag,cool:0,fireBuffer:0,jumpTap:false,reloadTap:false,reloading:0,respawn:0,shield:1.25,jheld:false,input:{},life:(p.life||0)+1});
  }
  start(){if(this.p.size<2||new Set([...this.p.values()].map(p=>p.team)).size<2)return false;
   this.score=[0,0];this.left=300;this.phase='play';for(const p of this.p.values()){p.kills=0;p.deaths=0;this.spawn(p)}return true;}
@@ -69,6 +69,8 @@ export class Match{
   if(m.t==='input'&&p.hp>0&&m.life===p.life&&this.phase==='play'){
    // A press and release can arrive between host simulation ticks.
    if(m.f&&!p.input.f)p.fireBuffer=.18;
+   if(m.j&&!p.input.j)p.jumpTap=true;
+   if(m.r&&!p.input.r)p.reloadTap=true;
    p.input=m;p.idle=0;
   }
  }
@@ -77,6 +79,7 @@ export class Match{
   for(const p of this.p.values()){
    if(p.hp<=0){p.respawn-=dt;if(p.respawn<=0)this.spawn(p);continue}
    p.idle=(p.idle||0)+dt;let u=p.idle<.6?p.input:{yaw:p.yaw,pitch:p.pitch};
+   if(p.jumpTap||p.reloadTap){u={...u,j:u.j||p.jumpTap,r:u.r||p.reloadTap};p.jumpTap=p.reloadTap=false;}
    p.fireBuffer=Math.max(0,p.fireBuffer-dt);
    move(p,u,dt);p.shield=Math.max(0,p.shield-dt);p.cool=Math.max(0,p.cool-dt);
    const g=guns[p.gun];

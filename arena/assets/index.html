@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Breakwater</title><link rel="stylesheet" href="ui.css"></head><body>
+<canvas id="world"></canvas><div id="shade"></div>
+<main id="menu"><div class="brand"><i class="mark"></i> BREAKWATER</div>
+<div id="heroText"><div class="over"><i></i> TEAM DEATHMATCH</div><h1>Dry Dock<span>.</span></h1><p>First to 20 eliminations &nbsp; / &nbsp; 5 minutes</p></div>
+<section id="panel">
+<div id="home"><div class="over">PRIVATE MULTIPLAYER</div><h2>Play with friends</h2><label>Player name<input id="name" maxlength="16" autocomplete="off" placeholder="Enter your name"></label>
+<div class="field">Team size</div><div class="sizes" id="sizes"><button data-size="1">1v1</button><button data-size="2" class="sel">2v2</button><button data-size="3">3v3</button></div>
+<label class="inline">Allow nearby quick join<input type="checkbox" id="quick" checked></label><button id="host" class="primary">Create room</button><div class="pair"><button id="joinTab">Join room</button><button id="practice">Practice</button></div><button id="settingsOpen" class="link">Settings &amp; controls</button></div>
+<div id="join" hidden><div class="over">HOTSPOT / WI-FI</div><h2>Join a room</h2><div class="roomshead"><span>Nearby rooms</span><button id="refresh" class="link">Refresh</button></div><div id="near" aria-live="polite"></div><label>Room code<input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6 digits"></label><button id="connect" class="primary">Join with code</button><button class="link" id="backhome">Back</button></div>
+<div id="room" hidden><div class="over" id="roomLabel">PRIVATE ROOM</div><h2 id="roomHeading">Match lobby</h2>
+<div id="invite" hidden><div class="inviteTop"><span>ROOM CODE</span><strong id="code"></strong></div><div id="accessMode"></div></div>
+<div class="roster" id="roster"></div><div class="pair"><button id="team">Switch team</button><select id="loadout" aria-label="Weapon"><option>M4</option><option>AKM</option><option>M24</option><option>AWM</option></select></div>
+<button class="primary" id="start">Start match</button><div class="pair"><button class="link" id="lobbyChat">Chat</button><button class="link" id="leave">Leave room</button></div></div>
+<div id="settings" hidden><div class="over">OPTIONS</div><h2>Settings</h2><label>Camera<select id="camera"><option>First person</option><option>Third person</option></select></label><label>Graphics<select id="quality"><option>Balanced</option><option>High</option><option>Low</option></select></label><label>Look sensitivity<input type="range" id="sens" min="45" max="170" value="95"></label><label class="inline">Sound effects<input type="checkbox" id="sound" checked></label><p class="help">Left stick moves. Drag on the right to look. Hold FIRE to shoot. Tap AIM to zoom.</p><button class="primary" id="settingsDone">Done</button></div>
+<div class="error" id="error" role="status"></div></section></main>
+<div id="hud" hidden><div class="score"><b id="blue">0</b><div><strong id="clock">05:00</strong><small>FIRST TO 20</small></div><b id="amber">0</b></div><button id="board" class="hudtop">Score</button><button id="talk" class="hudtop">Chat</button><button id="pause" class="hudtop">☰</button>
+<div id="feed"></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="hitmark">×</div><div id="scope"></div><div id="respawn"></div>
+<div id="stick" class="pad"><b></b></div><div id="aimZone"></div>
+<button class="ctrl" id="sprint">RUN</button><button class="ctrl" id="crouch">LOW</button>
+<button class="ctrl" id="jump">JUMP</button><button class="ctrl" id="aim">AIM</button><button class="ctrl" id="fire">FIRE</button><button class="ctrl" id="reload">RLD</button>
+<div class="status"><span id="hpText">100 HP</span><div><i id="health"></i></div></div><div class="weaponRead"><span id="gunName">M4</span><strong id="ammo">30</strong></div></div>
+<div class="overlay" id="dialog" hidden><div class="sheet"><div class="over">BREAKWATER</div><h2 id="dialogTitle">Match</h2><div id="dialogBody"></div><div class="pair" id="dialogBtns"></div></div></div>
+<div class="overlay" id="chat" hidden><div class="sheet"><div class="over">PRIVATE ROOM</div><h2>Team &amp; room chat</h2><div id="messages" aria-live="polite"></div><form id="chatForm"><select id="audience" aria-label="Audience"><option>Room</option><option>Team</option></select><input id="line" maxlength="120" placeholder="Message…" autocomplete="off"><button>Send</button></form><button id="closeChat" class="link">Close</button></div></div><div id="toast"></div>
+<script type="module" src="game.js"></script></body></html>

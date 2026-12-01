@@ -1,0 +1,6 @@
+BREAKWATER / Dry Dock
+Character: Vanguard from Mixamo, as included in the three.js Soldier example, with idle, walk and run clips. Used within this game.
+Rendering: three.js, MIT. See THREE-LICENSE.txt.
+Networking: NanoHTTPD and NanoWSD, BSD 3-Clause. See NANO-LICENSE.txt.
+Environment photography: Poly Haven (CC0), Kloofendal 48d Partly Cloudy Puresky, Asphalt 04 and Concrete Floor 02.
+Additional ground, brick and wood textures from the three.js example texture collection.

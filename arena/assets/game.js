@@ -2,7 +2,7 @@ import {View} from './view.js';
 import {Match,guns,botInput,clamp} from './rules.js';
 const $=s=>document.getElementById(s), hash=new URLSearchParams(location.hash.slice(1));
 const appKey=hash.get('app');
-const prefs={name:localStorage.getItem('bw.name')||'Player',quality:localStorage.getItem('bw.quality')||'Balanced',sens:Number(localStorage.getItem('bw.sens'))||95,sound:localStorage.getItem('bw.sound')!=='off'};
+const prefs={name:localStorage.getItem('bw.name')||'Player',quality:localStorage.getItem('bw.quality')||'High',sens:Number(localStorage.getItem('bw.sens'))||95,sound:localStorage.getItem('bw.sound')!=='off'};
 $('name').value=prefs.name;$('quality').value=prefs.quality;$('sens').value=prefs.sens;$('sound').checked=prefs.sound;
 let view;try{view=new View($('world'));view.setQuality(prefs.quality);}catch(e){$('error').textContent='3D graphics could not start. Enable WebGL or update Android System WebView.';throw e;}
 view.thirdPerson=localStorage.getItem('bw.camera')==='third';$('camera').selectedIndex=view.thirdPerson?1:0;
@@ -242,12 +242,20 @@ gain.value=localStorage.getItem('bw.gain')||100;
 function saveGyro(){localStorage.setItem('bw.gyro',gyro.value);localStorage.setItem('bw.gain',gain.value);$('gainOut').textContent=gain.value+'%';}
 gyro.disabled=!sensor?.available();if(gyro.disabled){gyro.value='off';gyro.options[0].text='Sensor unavailable';}
 gyro.onchange=gain.oninput=saveGyro;saveGyro();
+const direction=$('direction'),rate=$('rate');
+direction.value=localStorage.getItem('bw.direction')||'reverse';
+direction.onchange=()=>localStorage.setItem('bw.direction',direction.value);
+rate.value=localStorage.getItem('bw.rate')==='60'?'60':'90';
+let nextDraw=0,lastDraw=0,sampleStart=0,frames=0;
+function applyRate(){localStorage.setItem('bw.rate',rate.value);window.ArenaDisplay?.target(+rate.value);nextDraw=0;sampleStart=0;frames=0;}
+rate.onchange=applyRate;applyRate();
+document.addEventListener('visibilitychange',()=>{lastDraw=nextDraw=sampleStart=frames=0;});
 let tracking=false;
 function gyroFrame(){
  const enabled=!!sensor&&!gyro.disabled&&isPlay()&&!modal()&&(gyro.value==='always'||(gyro.value==='ads'&&ctl.ads));
  if(enabled!==tracking){tracking=enabled;sensor?.enable(enabled);}
  if(!enabled)return;
- const [yaw,pitch]=sensor.consume().split(',').map(Number),scale=Number(gain.value)/100;
+ const [yaw,pitch]=sensor.consume().split(',').map(Number),scale=Number(gain.value)/100*(direction.value==='reverse'?-1:1);
  if(Number.isFinite(yaw)&&Number.isFinite(pitch)){ctl.yaw+=yaw*scale;ctl.pitch=clamp(ctl.pitch+pitch*scale,-1.25,1.25);}
 }
 let previous=performance.now();
@@ -259,6 +267,21 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.10,(now-prev
    match.tick(1/40);firePending=jumpPending=reloadPending=false;acc-=1/40;
    }if(now-lastNet>=50||match.phase!==state.phase){sync();lastNet=now;}}
  }
- view.frame(dt,state,id,ctl,!!isPlay());
+ const active=!!isPlay(),interval=1000/(active?+rate.value:30);
+ if(now+.6<nextDraw)return;
+ if(nextDraw===0||now-nextDraw>interval)nextDraw=now;
+ nextDraw+=interval;
+ view.frame(lastDraw?Math.min(.1,(now-lastDraw)/1000):dt,state,id,ctl,active);lastDraw=now;
+ if(!active){sampleStart=frames=0;return;}
+ if(!sampleStart){sampleStart=now;frames=0;return;}
+ frames++;
+ if(now-sampleStart>=1500){
+  const measured=frames*1000/(now-sampleStart);$('fpsRead').textContent=Math.round(measured)+' FPS';
+  const scale=view.renderScale;
+  if(measured<+rate.value*.85)view.renderScale=Math.max(.65,scale-.08);
+  else if(measured>+rate.value*.97)view.renderScale=Math.min(1,scale+.025);
+  if(scale!==view.renderScale)view.resize();
+  sampleStart=now;frames=0;
+ }
 }
 requestAnimationFrame(frame);

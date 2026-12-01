@@ -16,14 +16,14 @@ export class View{
   this.cam=new T.PerspectiveCamera(68,1,.045,300);this.scene.add(this.cam);
   this.scene.add(new T.HemisphereLight(0xd9edfc,0x927859,1.48));
   this.sun=new T.DirectionalLight(0xffdbac,2.55);this.sun.position.set(-32,48,25);this.sun.castShadow=true;this.sun.shadow.mapSize.set(1024,1024);Object.assign(this.sun.shadow.camera,{left:-39,right:39,top:42,bottom:-42,far:130});this.sun.shadow.bias=-.0005;this.sun.shadow.normalBias=.027;this.scene.add(this.sun);
-  this.actors=new Map();this.fx=[];this.kick=0;this.gait=0;this.aim=0;this.t=0;this.quality='Balanced';
+  this.actors=new Map();this.fx=[];this.kick=0;this.gait=0;this.aim=0;this.t=0;this.quality='High';this.renderScale=1;
   this.world();this.weapon=new T.Group();this.cam.add(this.weapon);this.makeWeapon(0);
   this.lobbyModel=new T.Group();this.scene.add(this.lobbyModel);this.makeModel(this.lobbyModel).then(a=>this.hero=a);
   this.resize();window.addEventListener('resize',()=>this.resize());
  }
- resize(){this.r.setPixelRatio(Math.min(devicePixelRatio,this.quality==='High'?1.8:this.quality==='Low'?.8:1.18));
+ resize(){this.r.setPixelRatio(Math.min(devicePixelRatio,this.quality==='High'?1.8:this.quality==='Low'?.8:1.18)*this.renderScale);
   this.r.setSize(innerWidth,innerHeight,false);this.cam.aspect=innerWidth/innerHeight;this.cam.updateProjectionMatrix();}
- setQuality(q){this.quality=q;this.r.shadowMap.enabled=q!=='Low';this.resize();}
+ setQuality(q){this.renderScale=1;this.quality=q;this.r.shadowMap.enabled=q!=='Low';this.resize();}
  tex(file,rx=1,rz=1){const t=new T.TextureLoader().load(file);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,rz);t.anisotropy=Math.min(this.r.capabilities.getMaxAnisotropy(),4);return t;}
  world(){
   const scene=this.scene,batches=new Map();

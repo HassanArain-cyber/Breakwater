@@ -10,3 +10,5 @@ button,select,input{font:inherit;color:inherit}button,select{cursor:pointer}butt
 .ctrl svg,.hudtop svg{width:53%;height:53%;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}.ctrl,.hudtop{display:grid;place-items:center;color:#fff;background:#12202980;box-shadow:inset 0 0 0 1px #ffffff18}.hudtop{width:40px;height:36px;padding:0;border-radius:10px}.hudtop#talk{left:calc(3% + 46px)}#fire{background:#282d2b80;border:2px solid #e8c28d}.ctrl:active,#fire:active{background:#d09b60b8;transform:scale(.96)}.score{border-radius:14px}.status i{transition:width .12s}#settings{max-height:82dvh;overflow:auto}#gainOut{color:var(--gold)}
 
 #hud,#hud *{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none}html,body{overscroll-behavior:none}
+
+#fpsRead{position:absolute;right:calc(3% + 48px);top:6%;font:600 12px monospace;color:#f0f3e9;background:#17242788;padding:3px 6px;border-radius:4px;pointer-events:none}

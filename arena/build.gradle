@@ -8,8 +8,8 @@ android {
         applicationId 'net.breakwater.arena'
         minSdk 26
         targetSdk 32
-        versionCode 4
-        versionName '0.4'
+        versionCode 5
+        versionName '0.5'
     }
     sourceSets.main {
         manifest.srcFile 'AndroidManifest.xml'

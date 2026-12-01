@@ -16,6 +16,23 @@ public final class Main extends Activity {
             web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
             web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
             web.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView view,String url){return true;}});
+            web.addJavascriptInterface(new Object(){
+                @JavascriptInterface public void target(int fps){
+                    int rate=fps==60?60:90;
+                    runOnUiThread(()->{
+                        Display display=getWindowManager().getDefaultDisplay();
+                        Display.Mode current=display.getMode(),best=null;
+                        for(Display.Mode mode:display.getSupportedModes()){
+                            if(mode.getPhysicalWidth()!=current.getPhysicalWidth()||mode.getPhysicalHeight()!=current.getPhysicalHeight())continue;
+                            if(mode.getRefreshRate()+0.5f>=rate && (best==null||best.getRefreshRate()>mode.getRefreshRate()))best=mode;
+                        }
+                        WindowManager.LayoutParams params=getWindow().getAttributes();
+                        params.preferredDisplayModeId=best==null?0:best.getModeId();
+                        params.preferredRefreshRate=rate;getWindow().setAttributes(params);
+                        if(android.os.Build.VERSION.SDK_INT>=35)web.setRequestedFrameRate(rate);
+                    });
+                }
+            },"ArenaDisplay");
             gyro=new Gyro(this);web.addJavascriptInterface(gyro,"ArenaGyro");
             web.setWebChromeClient(new WebChromeClient());setContentView(web);
             web.loadUrl("http://127.0.0.1:"+hub.port()+"/#app="+hub.key);

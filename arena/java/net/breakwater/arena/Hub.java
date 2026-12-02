@@ -49,11 +49,23 @@ public final class Hub {
                     int seats="1".equals(s.getParms().get("size"))?2:"2".equals(s.getParms().get("size"))?4:6;
                     try{Room next=new Room(seats,s.getParms().get("name"),"1".equals(s.getParms().get("quick")));
                         next.start(15000,false);room=next;beacon=new Discovery(next::describe);
-                        return message(OK,next.pin+"\n"+next.master);
+                        return message(OK,next.pin+"\n"+next.master+"\n"+browserUrls());
                     }catch(IOException e){stopRoom();return message(INTERNAL_ERROR,"Room could not open. Close the previous room and try again.");}
                 }
             }return file(s.getUri());
         }
+    }
+    private String browserUrls(){
+        List<String> urls=new ArrayList<>();
+        try{
+            for(NetworkInterface ni:Collections.list(NetworkInterface.getNetworkInterfaces())){
+                if(!ni.isUp()||ni.isLoopback())continue;
+                for(InetAddress ip:Collections.list(ni.getInetAddresses()))
+                    if(ip instanceof Inet4Address && ip.isSiteLocalAddress())
+                        urls.add("http://"+ip.getHostAddress()+":31984/");
+            }
+        }catch(SocketException ignored){}
+        return String.join(" ",urls);
     }
     final class Room extends NanoWSD {
         final String pin=String.valueOf(100000+new SecureRandom().nextInt(900000)),master=UUID.randomUUID().toString();
@@ -73,7 +85,7 @@ public final class Hub {
             if(browse&&quickKey==null)return null;
             return roomId+" "+cap+" "+peers.size()+" "+title+" "+(browse?quickKey:"-");
         }
-        protected Response serveHttp(IHTTPSession s){return message(NOT_FOUND,"Open Breakwater on your phone.");}
+        protected Response serveHttp(IHTTPSession s){return s.getMethod()==NanoHTTPD.Method.GET ? file(s.getUri()) : message(FORBIDDEN,"Room guests can only load game files.");}
         protected WebSocket openWebSocket(IHTTPSession s){return new Peer(s);}
         final class Peer extends WebSocket{
             int id=-1;

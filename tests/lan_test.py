@@ -51,9 +51,11 @@ with sync_playwright() as p:
  host.locator('#quick').uncheck();host.locator('#host').click();host.locator('#code').wait_for();locked=host.locator('#code').inner_text()
  guest.locator('#refresh').click();guest.locator('#near',has_text='No open rooms').wait_for()
  guest.locator('#pin').fill(locked);guest.locator('#connect').click();guest.locator('.player',has_text='Guest').wait_for()
- try:
-  urllib.request.urlopen('http://127.0.0.1:31984/')
-  raise AssertionError('LAN browser invitation still served')
- except urllib.error.HTTPError as e: assert e.code==404
- print('Hidden code-only room, second room creation and removal of link play PASS',flush=True)
+ pc=new_page();pc.goto('http://127.0.0.1:31984/')
+ pc.locator('#name').fill('Desktop');pc.locator('#joinTab').click()
+ pc.locator('#pin').fill(locked);pc.locator('#connect').click()
+ host.locator('.player',has_text='Desktop').wait_for()
+ host.locator('#start').click();pc.locator('#hud').wait_for()
+ pc.keyboard.down('KeyF');pc.wait_for_function("Number(document.querySelector('#ammo').textContent)<30");pc.keyboard.up('KeyF')
+ print('Desktop browser joined Android room and fired in match PASS',flush=True)
  browser.close()

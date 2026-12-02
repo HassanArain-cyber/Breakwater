@@ -119,11 +119,17 @@ function connect(ip,credential,owner){
  ws.onerror=()=>{};
 }
 $('host').onclick=async()=>{if(connecting)return;if(!appKey){notice('Create rooms from the Android app.');return}name();full();setBusy(true);$('error').textContent='';
- try{const r=await fetch('/host?'+new URLSearchParams({size,name:name(),quick:$('quick').checked?'1':'0'}),{method:'POST',headers:{'x-room-key':appKey}});const body=await r.text();if(!r.ok)throw Error(body);const [code,token]=body.split('\n');
+ try{const r=await fetch('/host?'+new URLSearchParams({size,name:name(),quick:$('quick').checked?'1':'0'}),{method:'POST',headers:{'x-room-key':appKey}});const body=await r.text();if(!r.ok)throw Error(body);const [code,token,urls]=body.split('\n');
   $('code').textContent=code;$('accessMode').textContent=$('quick').checked?'Nearby quick join is on':'Friends need this code';
+  $('browserUrls').textContent=urls ? 'PC browser · '+urls : 'PC browser · Open the host Wi-Fi IP on port 31984';
   connect('127.0.0.1',token,true);
  }catch(e){setBusy(false);$('error').textContent=e.message;}};
 async function discover(code=''){
+ if(!appKey){
+  if(code){setBusy(true);connect(location.hostname,code,false);}
+  else $('near').textContent='Enter the code shown on the host phone.';
+  return;
+ }
  const request=++searchVersion, byCode=code.length>0;
  $('error').textContent='';$('near').textContent='Looking for rooms…';
  if(byCode)setBusy(true);
@@ -286,3 +292,23 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.10,(now-prev
  }
 }
 requestAnimationFrame(frame);
+
+if(!appKey){
+ for(const el of [$('sizes'),$('sizes').previousElementSibling,$('quick').parentElement,$('host'),$('refresh'),$('refresh').parentElement])el.hidden=true;
+ $('joinTab').classList.add('primary');
+ if(matchMedia('(pointer:fine)').matches){
+  document.body.classList.add('desktop');
+  document.querySelector('.help').textContent='WASD move · Mouse look · Left click fire · Q aim · R reload · Space jump · Shift sprint · T chat';
+  const zone=$('aimZone');
+  zone.addEventListener('mousedown',e=>{
+   if(e.button!==0||!isPlay()||modal())return;
+   if(document.pointerLockElement!==zone){zone.requestPointerLock?.()?.catch?.(()=>{});return;}
+   ctl.f=true;firePending=true;
+  });
+  document.addEventListener('mousemove',e=>{if(document.pointerLockElement===zone&&!modal())rotate(e.movementX,e.movementY);});
+  window.addEventListener('mouseup',()=>{ctl.f=false;});
+  document.addEventListener('pointerlockchange',()=>{ctl.f=false;lookId=null;});
+  zone.onpointermove=null;zone.onpointerdown=null;
+  new MutationObserver(()=>{if((modal()||!isPlay())&&document.pointerLockElement)document.exitPointerLock();}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden']});
+ }
+}

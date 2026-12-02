@@ -24,3 +24,6 @@ button,select,input{font:inherit;color:inherit}button,select{cursor:pointer}butt
 .status,.weaponRead{background:#101d26bb;border:1px solid #c5d3d333;border-radius:5px;padding:4px 8px}
 .status i{background:#92d5c2}.weaponRead{padding:1px 9px;gap:10px}
 #fire{background:radial-gradient(circle,#23354040 48%,#17272d95 79%);border-color:#ffd196}
+
+#browserUrls{font-size:12px;overflow-wrap:anywhere;color:#c4dedc}.desktop #aimZone{inset:0;z-index:0}.desktop #stick,.desktop .ctrl{display:none}
+.desktop .hudtop{z-index:2}

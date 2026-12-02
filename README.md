@@ -11,6 +11,12 @@ A private Android team arena for up to six friends on one phone hotspot or Wi-Fi
 
 Quick join admits other devices on the same local network. Code-only rooms stay out of the nearby list. Discovery needs local device-to-device connectivity. A guest network with client isolation can block both methods.
 
+## PC browser on the hotspot
+
+Create a room in the Android app (0.9 or later). Connect the PC to the same Wi-Fi or phone hotspot. Open the PC browser address shown in the host lobby, choose Join room and enter its six-digit code. If multiple addresses appear, use the one for the shared network. Keep the host app in the foreground. The address serves the game while the room is open.
+
+Use WASD to move, click the arena to capture the mouse, then left-click to fire. Q aims, Space jumps, Shift sprints, R reloads and T opens chat. Arrow keys and F also support aiming and firing.
+
 ## Build
 
 Use Android Studio with JDK 17 and Android SDK 35, or run `./gradlew :arena:assembleDebug` (Windows: `gradlew.bat :arena:assembleDebug`). The development APK is written to `arena/build/outputs/apk/debug/`. The included Gradle wrapper downloads Gradle 8.9 on the first build. Signing keys are local to the developer. A separately signed build installs on a device that has a different signature only after uninstalling the previous build.

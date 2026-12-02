@@ -122,6 +122,13 @@ $('host').onclick=async()=>{if(connecting)return;if(!appKey){notice('Create room
  try{const r=await fetch('/host?'+new URLSearchParams({size,name:name(),quick:$('quick').checked?'1':'0'}),{method:'POST',headers:{'x-room-key':appKey}});const body=await r.text();if(!r.ok)throw Error(body);const [code,token,urls]=body.split('\n');
   $('code').textContent=code;$('accessMode').textContent=$('quick').checked?'Nearby quick join is on':'Friends need this code';
   $('browserUrls').textContent=urls ? 'PC browser · '+urls : 'PC browser · Open the host Wi-Fi IP on port 31984';
+  const invites=(urls||'').split(' ').filter(Boolean);
+  $('copyInvite').hidden=!invites.length;
+  $('copyInvite').onclick=async()=>{
+   const link=invites.map(url=>url+'#room='+code).join('\n');
+   try{await navigator.clipboard.writeText(link);notice('Room invite copied');}
+   catch{dialog('Room invite',[link],[['Done',()=>{}]]);}
+  };
   connect('127.0.0.1',token,true);
  }catch(e){setBusy(false);$('error').textContent=e.message;}};
 async function discover(code=''){
@@ -296,18 +303,32 @@ requestAnimationFrame(frame);
 if(!appKey){
  for(const el of [$('sizes'),$('sizes').previousElementSibling,$('quick').parentElement,$('host'),$('refresh'),$('refresh').parentElement])el.hidden=true;
  $('joinTab').classList.add('primary');
+ const inviteCode=hash.get('room');
+ if(/^\d{6}$/.test(inviteCode||'')){
+  $('pin').value=inviteCode;
+  $('joinTab').textContent='Join invited room';
+  $('joinTab').onclick=()=>{name();show('join');$('connect').click();};
+ }
  if(matchMedia('(pointer:fine)').matches){
   document.body.classList.add('desktop');
-  document.querySelector('.help').textContent='WASD move · Mouse look · Left click fire · Q aim · R reload · Space jump · Shift sprint · T chat';
+  document.querySelector('.help').textContent='WASD move · Mouse look · Left click fire · Hold right click to aim · R reload · Space jump · Shift sprint · T chat';
   const zone=$('aimZone');
+  let mouseAiming=false;
+  function releaseAim(){
+   if(mouseAiming){mouseAiming=false;ctl.ads=false;$('aim').classList.remove('sel');}
+  }
   zone.addEventListener('mousedown',e=>{
+   if(e.button===2&&document.pointerLockElement===zone&&isPlay()&&!modal()){
+    mouseAiming=true;ctl.ads=true;$('aim').classList.add('sel');return;
+   }
    if(e.button!==0||!isPlay()||modal())return;
    if(document.pointerLockElement!==zone){zone.requestPointerLock?.()?.catch?.(()=>{});return;}
    ctl.f=true;firePending=true;
   });
   document.addEventListener('mousemove',e=>{if(document.pointerLockElement===zone&&!modal())rotate(e.movementX,e.movementY);});
-  window.addEventListener('mouseup',()=>{ctl.f=false;});
-  document.addEventListener('pointerlockchange',()=>{ctl.f=false;lookId=null;});
+  window.addEventListener('mouseup',e=>{if(e.button===0)ctl.f=false;if(e.button===2)releaseAim();});
+  window.addEventListener('blur',releaseAim);
+  document.addEventListener('pointerlockchange',()=>{releaseAim();ctl.f=false;lookId=null;});
   zone.onpointermove=null;zone.onpointerdown=null;
   new MutationObserver(()=>{if((modal()||!isPlay())&&document.pointerLockElement)document.exitPointerLock();}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden']});
  }

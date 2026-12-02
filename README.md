@@ -15,6 +15,8 @@ Quick join admits other devices on the same local network. Code-only rooms stay 
 
 Create a room in the Android app (0.9 or later). Connect the PC to the same Wi-Fi or phone hotspot. Open the PC browser address shown in the host lobby, choose Join room and enter its six-digit code. If multiple addresses appear, use the one for the shared network. Keep the host app in the foreground. The address serves the game while the room is open.
 
+In 0.10 the host can choose **Copy room invite**. Open that link on the shared network, enter a player name and select **Join invited room**. Hold the right mouse button to aim and release it to return to normal view.
+
 Use WASD to move, click the arena to capture the mouse, then left-click to fire. Q aims, Space jumps, Shift sprints, R reloads and T opens chat. Arrow keys and F also support aiming and firing.
 
 ## Build

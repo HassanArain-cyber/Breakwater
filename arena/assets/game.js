@@ -77,7 +77,7 @@ function receive(m){
    for(const [el,key] of [['aim','ads'],['sprint','s'],['crouch','c']])$(el).classList.toggle('sel',ctl[key]);
   }
  }else if(m.t==='shot'){const who=state?.p.find(p=>p.id===m.id);view.shot(who,m.end,m.id===id);gunshot(who);
-  if(m.hit&&m.id===id){$('hitmark').style.opacity='1';clearTimeout(hitTimer);hitTimer=setTimeout(()=>$('hitmark').style.opacity='0',140);beep(580,.06,.075);}}
+  if(m.hit&&m.id===id){$('hitmark').textContent=(m.zone==='head'?'HEAD ':'')+m.damage;$('hitmark').classList.toggle('head',m.zone==='head');$('hitmark').style.opacity='1';clearTimeout(hitTimer);hitTimer=setTimeout(()=>$('hitmark').style.opacity='0',330);beep(580,.06,.075);}}
  else if(m.t==='frag'){feed(m.from+'  ›  '+m.to);}
  else if(m.t==='chat'){logs.push(m);if(logs.length>35)logs.shift();const line=document.createElement('div');line.textContent=`[${m.scope}] ${m.n} · ${m.text}`;$('messages').append(line);if($('messages').children.length>35)$('messages').firstChild.remove();$('messages').scrollTop=$('messages').scrollHeight;if($('chat').hidden)notice(m.n+' · '+m.text);}
 }
@@ -175,7 +175,7 @@ $('board').onclick=()=>dialog('Scoreboard',leaderboard(),[['Return',()=>{}]]);$(
 $('talk').onclick=$('lobbyChat').onclick=openChat;$('closeChat').onclick=()=>{$('chat').hidden=true;$('line').blur();};
 $('chatForm').onsubmit=e=>{e.preventDefault();const msg=$('line').value.trim();if(msg)command({t:'chat',scope:$('audience').value,text:msg});$('line').value='';};
 window.backAction=()=>{if(!$('chat').hidden)$('closeChat').click();else if(!$('dialog').hidden)$('dialog').hidden=true;else if(isPlay())$('pause').click();else if(state)confirmLeave();else if(panel!=='home')show('home');else notice('Use Home or Recents to exit');};
-let stickId=null,lookId=null,lx=0,ly=0,stickX=0,stickZ=0,fireUntil=0,jumpUntil=0,reloadUntil=0,firePending=false,jumpPending=false,reloadPending=false;
+let stickId=null,lookId=null,lx=0,ly=0,stickX=0,stickZ=0,jumpUntil=0,reloadUntil=0,firePending=false,jumpPending=false,reloadPending=false;
 function stickMove(e){const r=$('stick').getBoundingClientRect(),rad=r.width*.38;
  let x=(e.clientX-r.left-r.width/2)/rad,y=(e.clientY-r.top-r.height/2)/rad,l=Math.max(1,Math.hypot(x,y));
  stickX=x/l;stickZ=-y/l;$('stick').firstElementChild.style.transform='translate('+stickX*rad*.74+'px,'+(-stickZ)*rad*.74+'px)';}
@@ -189,9 +189,9 @@ $('aimZone').onpointermove=e=>{if(e.pointerId!==lookId)return;rotate(e.clientX-l
 $('aimZone').onpointerup=$('aimZone').onpointercancel=e=>{if(e.pointerId===lookId)lookId=null;};
 for(const [el,k] of [['fire','f'],['jump','j'],['reload','r']]){
  const b=$(el);let fx,fy;
- b.onpointerdown=e=>{if(!e.touch)b.setPointerCapture(e.pointerId);ctl[k]=true;fx=e.clientX;fy=e.clientY;const t=performance.now()+90;if(k==='f'){fireUntil=t;firePending=true;}if(k==='j'){jumpUntil=t;jumpPending=true;}if(k==='r'){reloadUntil=t;reloadPending=true;}if(mode==='client'&&isPlay()){command(readInput(performance.now(),0));lastInput=performance.now();}};
+ b.onpointerdown=e=>{if(!e.touch)b.setPointerCapture(e.pointerId);ctl[k]=true;fx=e.clientX;fy=e.clientY;const t=performance.now()+90;if(k==='f'){firePending=true;b.classList.add('pressed');}if(k==='j'){jumpUntil=t;jumpPending=true;}if(k==='r'){reloadUntil=t;reloadPending=true;}if(mode==='client'&&isPlay()){command(readInput(performance.now(),0));lastInput=performance.now();}};
  if(k==='f')b.onpointermove=e=>{if(!ctl.f)return;rotate(e.clientX-fx,e.clientY-fy);fx=e.clientX;fy=e.clientY;};
- b.onpointerup=b.onpointercancel=()=>ctl[k]=false;
+ b.onpointerup=b.onpointercancel=()=>{ctl[k]=false;b.classList.remove('pressed');if(k==='f'&&mode==='client'&&isPlay()){firePending=false;command(readInput(performance.now(),0));}};
 }
 for(const [el,k] of [['aim','ads'],['sprint','s'],['crouch','c']])$(el).onpointerdown=()=>{ctl[k]=!ctl[k];if(k==='c'&&ctl.c)ctl.s=false;if(k==='s'&&ctl.s)ctl.c=false;$(el).classList.toggle('sel',ctl[k]);};
 // Android dispatches every contact through changedTouches, including secondary fingers.
@@ -234,7 +234,7 @@ function readInput(now,dt){const p=state?.p.find(q=>q.id===id);if(!p)return null
  if(modal())return {t:'input',life:p.life,yaw:ctl.yaw,pitch:ctl.pitch};
  if(keys.has('ArrowLeft'))ctl.yaw+=dt*1.9;if(keys.has('ArrowRight'))ctl.yaw-=dt*1.9;
  if(keys.has('ArrowUp'))ctl.pitch=clamp(ctl.pitch+dt*1.6,-1.25,1.25);if(keys.has('ArrowDown'))ctl.pitch=clamp(ctl.pitch-dt*1.6,-1.25,1.25);
- return {t:'input',life:p.life,x:clamp(stickX+Number(keys.has('KeyD'))-Number(keys.has('KeyA')),-1,1),z:clamp(stickZ+Number(keys.has('KeyW'))-Number(keys.has('KeyS')),-1,1),yaw:ctl.yaw,pitch:ctl.pitch,c:ctl.c,s:ctl.s||keys.has('ShiftLeft'),ads:ctl.ads,f:firePending||ctl.f||now<fireUntil||keys.has('KeyF'),j:jumpPending||ctl.j||now<jumpUntil||keys.has('Space'),r:reloadPending||ctl.r||now<reloadUntil||keys.has('KeyR')};}
+ return {t:'input',life:p.life,x:clamp(stickX+Number(keys.has('KeyD'))-Number(keys.has('KeyA')),-1,1),z:clamp(stickZ+Number(keys.has('KeyW'))-Number(keys.has('KeyS')),-1,1),yaw:ctl.yaw,pitch:ctl.pitch,c:ctl.c,s:ctl.s||keys.has('ShiftLeft'),ads:ctl.ads,f:firePending||ctl.f||keys.has('KeyF'),j:jumpPending||ctl.j||now<jumpUntil||keys.has('Space'),r:reloadPending||ctl.r||now<reloadUntil||keys.has('KeyR')};}
 const sensor=window.ArenaGyro;
 const gyro=$('gyro'),gain=$('gain');
 gyro.value=localStorage.getItem('bw.gyro')||'off';

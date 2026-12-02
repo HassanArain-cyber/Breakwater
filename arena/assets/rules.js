@@ -1,8 +1,8 @@
 export const guns=[
- {name:'M4',type:'Carbine',mag:30,gap:.125,damage:18,reload:1.65,zoom:47},
- {name:'AKM',type:'Assault rifle',mag:24,gap:.16,damage:23,reload:1.95,zoom:46},
- {name:'M24',type:'Bolt action',mag:6,gap:.84,damage:42,reload:2.05,zoom:26},
- {name:'AWM',type:'Precision rifle',mag:4,gap:1.25,damage:58,reload:2.65,zoom:20}
+ {name:'M4',type:'Carbine',mag:30,gap:.125,damage:41,reload:1.65,zoom:47},
+ {name:'AKM',type:'Assault rifle',mag:24,gap:.16,damage:48,reload:1.95,zoom:46},
+ {name:'M24',type:'Bolt action',mag:6,gap:.84,damage:75,reload:2.05,zoom:26},
+ {name:'AWM',type:'Precision rifle',mag:4,gap:1.25,damage:90,reload:2.65,zoom:20}
 ];
 // Collision and rendering share the same dock plan. Dimensions are game units.
 export const blocks=[];
@@ -24,7 +24,10 @@ export function move(p,u,dt){
  let yaw=Number(u.yaw)||0;p.yaw=yaw;p.pitch=clamp(Number(u.pitch)||0,-1.25,1.25);
  p.crouch=!!u.c;p.sprint=!!u.s&&!p.crouch&&!u.ads;
  const speed=p.crouch?2.1:p.sprint?6.0:u.ads?2.65:4.25,len=Math.max(1,Math.hypot(mx,mz));
- const dx=(Math.cos(yaw)*mx-Math.sin(yaw)*mz)*speed*dt/len,dz=(-Math.sin(yaw)*mx-Math.cos(yaw)*mz)*speed*dt/len;
+ const blend=1-Math.exp(-dt*(mx||mz?21:28));
+ const tx=(Math.cos(yaw)*mx-Math.sin(yaw)*mz)*speed/len,tz=(-Math.sin(yaw)*mx-Math.cos(yaw)*mz)*speed/len;
+ p.vx=(p.vx||0)+(tx-(p.vx||0))*blend;p.vz=(p.vz||0)+(tz-(p.vz||0))*blend;
+ const dx=p.vx*dt,dz=p.vz*dt;
  const within=(b,x,z)=>Math.abs(x-b.x)<b.w/2+.34&&Math.abs(z-b.z)<b.d/2+.34;
  const clear=(x,z)=>blocks.every(b=>b.h<=p.y+.035||!within(b,x,z));
  if(clear(p.x+dx,p.z))p.x=clamp(p.x+dx,-20.5,20.5);
@@ -42,12 +45,15 @@ function rayBox(o,d,min,max){
  }return near;
 }
 export function trace(p,players){
- const cp=Math.cos(p.pitch),d=[-Math.sin(p.yaw)*cp,Math.sin(p.pitch),-Math.cos(p.yaw)*cp],o=[p.x,eye(p),p.z];let dist=85,hit=null;
+ const cp=Math.cos(p.pitch),d=[-Math.sin(p.yaw)*cp,Math.sin(p.pitch),-Math.cos(p.yaw)*cp],o=[p.x,eye(p),p.z];let dist=85,hit=null,zone=null;
  for(const b of blocks)dist=Math.min(dist,rayBox(o,d,[b.x-b.w/2,0,b.z-b.d/2],[b.x+b.w/2,b.h,b.z+b.d/2]));
  for(const q of players){if(q===p||q.hp<=0||q.team===p.team)continue;
-  const t=rayBox(o,d,[q.x-.39,q.y+.05,q.z-.39],[q.x+.39,eye(q)+.21,q.z+.39]);
-  if(t<dist){hit=q;dist=t;}
- }return {hit,end:o.map((n,i)=>+(n+d[i]*dist).toFixed(2))};
+  const scale=q.crouch?.68:1;
+  for(const [part,r,lo,hi] of [['head',.165,1.49,1.83],['body',.34,.72,1.49],['legs',.23,.03,.72]]){
+   const t=rayBox(o,d,[q.x-r,q.y+lo*scale,q.z-r],[q.x+r,q.y+hi*scale,q.z+r]);
+   if(t<dist){hit=q;zone=part;dist=t;}
+  }
+ }return {hit,zone,end:o.map((n,i)=>+(n+d[i]*dist).toFixed(2))};
 }
 const safeName=s=>String(s||'Player').replace(/[\x00-\x1f<>]/g,'').trim().slice(0,16)||'Player';
 export class Match{
@@ -59,7 +65,7 @@ export class Match{
   this.p.set(id,p);this.spawn(p);return true;
  }
  spawn(p){const slots=[...this.p.values()].filter(q=>q.team===p.team),i=(Math.max(0,slots.indexOf(p))+p.deaths)%3,sign=p.team===0?1:-1;
-  Object.assign(p,{x:[0,-8,8][i]*sign,z:25.3*sign,y:0,vy:0,yaw:p.team?Math.PI:0,pitch:0,crouch:false,moving:false,sprint:false,hp:100,ammo:guns[p.gun].mag,cool:0,fireBuffer:0,jumpTap:false,reloadTap:false,reloading:0,respawn:0,shield:1.25,jheld:false,input:{},life:(p.life||0)+1});
+  Object.assign(p,{x:[0,-8,8][i]*sign,z:25.3*sign,y:0,vy:0,vx:0,vz:0,yaw:p.team?Math.PI:0,pitch:0,crouch:false,moving:false,sprint:false,hp:100,ammo:guns[p.gun].mag,cool:0,fireBuffer:0,jumpTap:false,reloadTap:false,reloading:0,respawn:0,shield:1.25,jheld:false,input:{},life:(p.life||0)+1});
  }
  start(){if(this.p.size<2||new Set([...this.p.values()].map(p=>p.team)).size<2)return false;
   this.score=[0,0];this.left=300;this.phase='play';for(const p of this.p.values()){p.kills=0;p.deaths=0;this.spawn(p)}return true;}
@@ -87,8 +93,8 @@ export class Match{
    else if((u.r||p.ammo<=0)&&p.ammo<g.mag){p.reloading=g.reload;}
    else if((u.f||p.fireBuffer>0)&&p.cool<=0&&p.ammo>0){
     p.fireBuffer=0;p.cool=g.gap;p.ammo--;p.shots++;p.shield=0;
-    const {hit,end}=trace(p,this.p.values());this.notify({t:'shot',id:p.id,end,hit:!!(hit&&!hit.shield)});
-    if(hit&&!hit.shield){hit.hp=Math.max(0,hit.hp-g.damage);if(!hit.hp){hit.deaths++;hit.respawn=2.5;hit.moving=false;p.kills++;this.score[p.team]++;
+    const {hit,end,zone}=trace(p,this.p.values());const damage=hit&&!hit.shield?Math.round(g.damage*(zone==='head'?2:zone==='legs'?.65:1)):0;this.notify({t:'shot',id:p.id,end,zone,damage,hit:damage>0});
+    if(hit&&!hit.shield){hit.hp=Math.max(0,hit.hp-damage);if(!hit.hp){hit.deaths++;hit.respawn=2.5;hit.moving=false;p.kills++;this.score[p.team]++;
      this.notify({t:'frag',from:p.name,to:hit.name});}}
    }
    if(Math.max(...this.score)>=20)break;

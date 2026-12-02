@@ -271,6 +271,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.10,(now-prev
  if(now+.6<nextDraw)return;
  if(nextDraw===0||now-nextDraw>interval)nextDraw=now;
  nextDraw+=interval;
+ if(view.resizePending){view.resize();view.resizePending=false;}
  view.frame(lastDraw?Math.min(.1,(now-lastDraw)/1000):dt,state,id,ctl,active);lastDraw=now;
  if(!active){sampleStart=frames=0;return;}
  if(!sampleStart){sampleStart=now;frames=0;return;}
@@ -280,7 +281,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.10,(now-prev
   const scale=view.renderScale;
   if(measured<+rate.value*.85)view.renderScale=Math.max(.65,scale-.08);
   else if(measured>+rate.value*.97)view.renderScale=Math.min(1,scale+.025);
-  if(scale!==view.renderScale)view.resize();
+  if(scale!==view.renderScale)view.resizePending=true;
   sampleStart=now;frames=0;
  }
 }

@@ -14,3 +14,13 @@ button,select,input{font:inherit;color:inherit}button,select{cursor:pointer}butt
 #fpsRead{position:absolute;right:calc(3% + 48px);top:6%;font:600 12px monospace;color:#f0f3e9;background:#17242788;padding:3px 6px;border-radius:4px;pointer-events:none}
 
 #fire{width:clamp(66px,17vh,100px)}#fire.pressed{background:#ab7a48b8;box-shadow:0 0 0 3px #e8be7a70}#hitmark{top:calc(50% - 22px);font:700 15px/1.2 sans-serif;letter-spacing:.04em;color:#fff;text-shadow:0 1px 3px #000}#hitmark.head{color:#ffd184}
+
+#panel{background:linear-gradient(150deg,#1a3039f5,#101e26f7);border-color:#8ba8ac55;border-top:3px solid #7bc9c8;border-radius:8px}
+#panel .primary{background:#f1b468;color:#17222a;font-weight:750}
+.sizes .sel{background:#29484f;color:#c1f5eb;border-color:#75c4bd}
+.score{padding:0;gap:0;overflow:hidden;border-color:#b9c9c34d;background:#12212be6}
+.score>b{align-self:stretch;display:grid;place-items:center;min-width:40px;background:#27616d;color:#e5ffff}
+.score>b:last-child{background:#85492f;color:#fff0db}.score>div{padding:4px 12px}
+.status,.weaponRead{background:#101d26bb;border:1px solid #c5d3d333;border-radius:5px;padding:4px 8px}
+.status i{background:#92d5c2}.weaponRead{padding:1px 9px;gap:10px}
+#fire{background:radial-gradient(circle,#23354040 48%,#17272d95 79%);border-color:#ffd196}

@@ -1,8 +1,8 @@
 export const guns=[
- {name:'M4',type:'Carbine',mag:30,gap:.125,damage:41,reload:1.65,zoom:47},
- {name:'AKM',type:'Assault rifle',mag:24,gap:.16,damage:48,reload:1.95,zoom:46},
- {name:'M24',type:'Bolt action',mag:6,gap:.84,damage:75,reload:2.05,zoom:26},
- {name:'AWM',type:'Precision rifle',mag:4,gap:1.25,damage:90,reload:2.65,zoom:20}
+ {name:'M4',type:'Carbine',mag:30,gap:.125,damage:18,headDamage:25,reload:1.65,zoom:47},
+ {name:'AKM',type:'Assault rifle',mag:24,gap:.16,damage:20,headDamage:28,reload:1.95,zoom:46},
+ {name:'M24',type:'Bolt action',mag:6,gap:.84,damage:75,headDamage:100,reload:2.05,zoom:26},
+ {name:'AWM',type:'Precision rifle',mag:4,gap:1.25,damage:100,headDamage:100,reload:2.65,zoom:20}
 ];
 // Collision and rendering share the same dock plan. Dimensions are game units.
 export const blocks=[];
@@ -93,7 +93,7 @@ export class Match{
    else if((u.r||p.ammo<=0)&&p.ammo<g.mag){p.reloading=g.reload;}
    else if((u.f||p.fireBuffer>0)&&p.cool<=0&&p.ammo>0){
     p.fireBuffer=0;p.cool=g.gap;p.ammo--;p.shots++;p.shield=0;
-    const {hit,end,zone}=trace(p,this.p.values());const damage=hit&&!hit.shield?Math.round(g.damage*(zone==='head'?2:zone==='legs'?.65:1)):0;this.notify({t:'shot',id:p.id,end,zone,damage,hit:damage>0});
+    const {hit,end,zone}=trace(p,this.p.values());const damage=hit&&!hit.shield?(zone==='head'?g.headDamage:Math.round(g.damage*(zone==='legs'?.65:1))):0;this.notify({t:'shot',id:p.id,end,zone,damage,hit:damage>0});
     if(hit&&!hit.shield){hit.hp=Math.max(0,hit.hp-damage);if(!hit.hp){hit.deaths++;hit.respawn=2.5;hit.moving=false;p.kills++;this.score[p.team]++;
      this.notify({t:'frag',from:p.name,to:hit.name});}}
    }

@@ -1,5 +1,5 @@
 import {View} from './view.js';
-import {Match,guns,botInput,clamp} from './rules.js';
+import {Match,MAX_HP,guns,botInput,clamp} from './rules.js';
 const $=s=>document.getElementById(s), hash=new URLSearchParams(location.hash.slice(1));
 const appKey=hash.get('app');
 const prefs={name:localStorage.getItem('bw.name')||'Player',quality:localStorage.getItem('bw.quality')||'High',sens:Number(localStorage.getItem('bw.sens'))||95,sound:localStorage.getItem('bw.sound')!=='off'};
@@ -72,11 +72,11 @@ function receive(m){
   if(!active){show('room');renderLobby();}
   else{
    $('blue').textContent=m.score[0];$('amber').textContent=m.score[1];$('clock').textContent=Math.floor(m.left/60).toString().padStart(2,'0')+':'+(m.left%60).toString().padStart(2,'0');
-   $('hpText').textContent=me.hp+' HP';$('health').style.width=me.hp+'%';$('ammo').textContent=me.reloading>0?'…':me.ammo;$('gunName').textContent=guns[me.gun].name;
+   $('hpText').textContent=me.hp+' HP';$('health').style.width=(100*me.hp/MAX_HP)+'%';$('ammo').textContent=me.reloading>0?'…':me.ammo;$('gunName').textContent=guns[me.gun].name;
    $('respawn').textContent=me.hp<=0?'Respawning in '+Math.max(1,Math.ceil(me.respawn)):'';$('scope').classList.toggle('on',!!(me.hp&&ctl.ads&&me.gun>=2));
    for(const [el,key] of [['aim','ads'],['sprint','s'],['crouch','c']])$(el).classList.toggle('sel',ctl[key]);
   }
- }else if(m.t==='shot'){const who=state?.p.find(p=>p.id===m.id);view.shot(who,m.end,m.id===id);gunshot(who);
+ }else if(m.t==='shot'){const who=state?.p.find(p=>p.id===m.id);view.shot(who,m.end,m.id===id,m.start,m.impact);gunshot(who);
   if(m.hit&&m.id===id){$('hitmark').textContent=(m.zone==='head'?'HEAD ':'')+m.damage;$('hitmark').classList.toggle('head',m.zone==='head');$('hitmark').style.opacity='1';clearTimeout(hitTimer);hitTimer=setTimeout(()=>$('hitmark').style.opacity='0',330);beep(580,.06,.075);}}
  else if(m.t==='frag'){feed(m.from+'  ›  '+m.to);}
  else if(m.t==='chat'){logs.push(m);if(logs.length>35)logs.shift();const line=document.createElement('div');line.textContent=`[${m.scope}] ${m.n} · ${m.text}`;$('messages').append(line);if($('messages').children.length>35)$('messages').firstChild.remove();$('messages').scrollTop=$('messages').scrollHeight;if($('chat').hidden)notice(m.n+' · '+m.text);}
@@ -187,7 +187,7 @@ $('sound').onchange=e=>{prefs.sound=e.target.checked;localStorage.setItem('bw.so
 $('board').onclick=()=>dialog('Scoreboard',leaderboard(),[['Return',()=>{}]]);$('pause').onclick=()=>dialog('Match menu',['Room stays live while this menu is open.'],[['Resume',()=>{}],['Leave room',confirmLeave]]);
 $('talk').onclick=$('lobbyChat').onclick=openChat;$('closeChat').onclick=()=>{$('chat').hidden=true;$('line').blur();};
 $('chatForm').onsubmit=e=>{e.preventDefault();const msg=$('line').value.trim();if(msg)command({t:'chat',scope:$('audience').value,text:msg});$('line').value='';};
-window.backAction=()=>{if(!$('chat').hidden)$('closeChat').click();else if(!$('dialog').hidden)$('dialog').hidden=true;else if(isPlay())$('pause').click();else if(state)confirmLeave();else if(panel!=='home')show('home');else notice('Use Home or Recents to exit');};
+window.backAction=()=>{if(!$('editor').hidden)$('layoutDone').click();else if(!$('chat').hidden)$('closeChat').click();else if(!$('dialog').hidden)$('dialog').hidden=true;else if(isPlay())$('pause').click();else if(state)confirmLeave();else if(panel!=='home')show('home');else notice('Use Home or Recents to exit');};
 let stickId=null,lookId=null,lx=0,ly=0,stickX=0,stickZ=0,jumpUntil=0,reloadUntil=0,firePending=false,jumpPending=false,reloadPending=false;
 function stickMove(e){const r=$('stick').getBoundingClientRect(),rad=r.width*.38;
  let x=(e.clientX-r.left-r.width/2)/rad,y=(e.clientY-r.top-r.height/2)/rad,l=Math.max(1,Math.hypot(x,y));
@@ -208,8 +208,14 @@ for(const [el,k] of [['fire','f'],['jump','j'],['reload','r']]){
 }
 for(const [el,k] of [['aim','ads'],['sprint','s'],['crouch','c']])$(el).onpointerdown=()=>{ctl[k]=!ctl[k];if(k==='c'&&ctl.c)ctl.s=false;if(k==='s'&&ctl.s)ctl.c=false;$(el).classList.toggle('sel',ctl[k]);};
 // Android dispatches every contact through changedTouches, including secondary fingers.
+let eyeX=0,eyeY=0,eyeDown=false;
+$('eye').onpointerdown=e=>{eyeDown=true;eyeX=e.clientX;eyeY=e.clientY;if(!e.touch)$('eye').setPointerCapture(e.pointerId);};
+$('eye').onpointermove=e=>{if(!eyeDown)return;
+ ctl.pan=clamp((ctl.pan||0)-(e.clientX-eyeX)*.012,-Math.PI,Math.PI);
+ ctl.tilt=clamp((ctl.tilt||0)-(e.clientY-eyeY)*.008,-.8,.8);eyeX=e.clientX;eyeY=e.clientY;};
+$('eye').onpointerup=$('eye').onpointercancel=()=>{eyeDown=false;};
 const fingers=new Map();
-const touchControls=new Set(['stick','aimZone','fire','jump','reload','aim','sprint','crouch']);
+const touchControls=new Set(['eye','stick','aimZone','fire','jump','reload','aim','sprint','crouch']);
 const hud=$('hud');
 for(const type of ['touchstart','touchmove','touchend','touchcancel']){
  hud.addEventListener(type,e=>{
@@ -242,12 +248,15 @@ window.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.t
  if(!e.repeat){if(e.code==='KeyT')openChat();if(e.code==='KeyC')$('crouch').onpointerdown();if(e.code==='KeyQ')$('aim').onpointerdown();if(e.code==='Tab')$('board').click();}
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
-window.addEventListener('blur',()=>{controlsOff();fingers.clear();stickX=stickZ=0;lookId=stickId=null;});
+window.addEventListener('blur',()=>{controlsOff();eyeDown=false;fingers.clear();stickX=stickZ=0;lookId=stickId=null;});
 function readInput(now,dt){const p=state?.p.find(q=>q.id===id);if(!p)return null;
  if(modal())return {t:'input',life:p.life,yaw:ctl.yaw,pitch:ctl.pitch};
  if(keys.has('ArrowLeft'))ctl.yaw+=dt*1.9;if(keys.has('ArrowRight'))ctl.yaw-=dt*1.9;
  if(keys.has('ArrowUp'))ctl.pitch=clamp(ctl.pitch+dt*1.6,-1.25,1.25);if(keys.has('ArrowDown'))ctl.pitch=clamp(ctl.pitch-dt*1.6,-1.25,1.25);
  return {t:'input',life:p.life,x:clamp(stickX+Number(keys.has('KeyD'))-Number(keys.has('KeyA')),-1,1),z:clamp(stickZ+Number(keys.has('KeyW'))-Number(keys.has('KeyS')),-1,1),yaw:ctl.yaw,pitch:ctl.pitch,c:ctl.c,s:ctl.s||keys.has('ShiftLeft'),ads:ctl.ads,f:firePending||ctl.f||keys.has('KeyF'),j:jumpPending||ctl.j||now<jumpUntil||keys.has('Space'),r:reloadPending||ctl.r||now<reloadUntil||keys.has('KeyR')};}
+const botLevel=$('botLevel');
+botLevel.value=localStorage.getItem('bw.bot')==='normal'?'normal':'easy';
+botLevel.onchange=()=>localStorage.setItem('bw.bot',botLevel.value);
 const sensor=window.ArenaGyro;
 const gyro=$('gyro'),gain=$('gain');
 gyro.value=localStorage.getItem('bw.gyro')||'off';
@@ -272,11 +281,12 @@ function gyroFrame(){
  if(Number.isFinite(yaw)&&Number.isFinite(pitch)){ctl.yaw+=yaw*scale;ctl.pitch=clamp(ctl.pitch+pitch*scale,-1.25,1.25);}
 }
 let previous=performance.now();
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(.10,(now-previous)/1000);previous=now;simTime+=dt;gyroFrame();
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.10,(now-previous)/1000);previous=now;simTime+=dt;
+ if(!eyeDown){const decay=Math.exp(-dt*17);ctl.pan=(ctl.pan||0)*decay;ctl.tilt=(ctl.tilt||0)*decay;}gyroFrame();
  if(isPlay()){
   const input=readInput(now,dt);if(input&&(match||now-lastInput>=25)){command(input);lastInput=now;if(!match)firePending=jumpPending=reloadPending=false;}
   if(match){acc+=dt;while(acc>=1/40){if(mode==='practice'){
-    const bot=match.p.get(1),human=match.p.get(0);if(bot&&human){bot.input=botInput(bot,human,simTime);bot.idle=0;}}
+    const bot=match.p.get(1),human=match.p.get(0);if(bot&&human){bot.input=botInput(bot,human,simTime,botLevel.value==='easy');bot.idle=0;}}
    match.tick(1/40);firePending=jumpPending=reloadPending=false;acc-=1/40;
    }if(now-lastNet>=50||match.phase!==state.phase){sync();lastNet=now;}}
  }
@@ -333,3 +343,45 @@ if(!appKey){
   new MutationObserver(()=>{if((modal()||!isPlay())&&document.pointerLockElement)document.exitPointerLock();}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden']});
  }
 }
+
+const editable=[...hud.querySelectorAll('.ctrl,#stick')];
+let layout={};
+try{layout=JSON.parse(localStorage.getItem('bw.hud')||'{}')||{};}catch{}
+let selected=$('fire'),drag=null;
+function paintControl(button){
+ const item=layout[button.id]||{};
+ Object.assign(button.style,{left:'',right:'',top:'',bottom:'',translate:'',scale:''});
+ if(Number.isFinite(item.x)&&Number.isFinite(item.y)){
+  const size=clamp(item.size||100,70,145)/100;
+  const padX=button.offsetWidth*size/2,padY=button.offsetHeight*size/2;
+  Object.assign(button.style,{left:'clamp('+padX+'px,'+item.x+'%,calc(100% - '+padX+'px))',top:'clamp('+padY+'px,'+item.y+'%,calc(100% - '+padY+'px))',right:'auto',bottom:'auto',translate:'-50% -50%'});
+ }
+ button.style.scale=String(clamp(item.size||100,70,145)/100);
+}
+function selectControl(button){
+ selected.classList.remove('editing');selected=button;selected.classList.add('editing');
+ $('iconSize').value=layout[button.id]?.size||100;
+}
+function editPointer(e){
+ if($('editor').hidden)return;
+ const button=e.target.closest('.ctrl,#stick');if(!button)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(e.type==='pointerdown'){
+  selectControl(button);const r=button.getBoundingClientRect();
+  drag={id:e.pointerId,dx:r.left+r.width/2-e.clientX,dy:r.top+r.height/2-e.clientY};
+  button.setPointerCapture(e.pointerId);
+ }else if(drag?.id===e.pointerId){
+  if(e.type==='pointermove'){
+   const item=layout[button.id]??={};item.x=clamp(100*(e.clientX+drag.dx)/innerWidth,0,100);
+   item.y=clamp(100*(e.clientY+drag.dy)/innerHeight,0,100);paintControl(button);
+  }else drag=null;
+ }
+}
+for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])hud.addEventListener(type,editPointer,true);
+for(const type of ['touchstart','touchmove','touchend','touchcancel'])hud.addEventListener(type,e=>{if(!$('editor').hidden)e.stopImmediatePropagation();},true);
+$('layoutOpen').onclick=()=>{document.body.classList.add('layoutMode');$('editor').hidden=false;editable.forEach(paintControl);selectControl(selected);};
+$('layoutDone').onclick=()=>{localStorage.setItem('bw.hud',JSON.stringify(layout));$('editor').hidden=true;document.body.classList.remove('layoutMode');selected.classList.remove('editing');};
+$('layoutReset').onclick=()=>{layout={};editable.forEach(paintControl);selectControl(selected);};
+$('iconSize').oninput=()=>{(layout[selected.id]??={}).size=+$('iconSize').value;paintControl(selected);};
+editable.forEach(paintControl);
+window.addEventListener('resize',()=>editable.forEach(paintControl));

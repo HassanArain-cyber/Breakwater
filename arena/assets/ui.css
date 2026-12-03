@@ -27,3 +27,10 @@ button,select,input{font:inherit;color:inherit}button,select{cursor:pointer}butt
 
 #browserUrls{font-size:12px;overflow-wrap:anywhere;color:#c4dedc}.desktop #aimZone{inset:0;z-index:0}.desktop #stick,.desktop .ctrl{display:none}
 .desktop .hudtop{z-index:2}
+#eye{right:13%;top:21%}
+#editor{position:fixed;inset:0;pointer-events:none;z-index:45}
+#editBar{display:flex;align-items:center;gap:8px;position:absolute;top:3%;left:50%;transform:translateX(-50%);background:#14242cf5;color:white;padding:5px 10px;border-radius:8px;pointer-events:auto;white-space:nowrap;font-size:12px}
+#editBar label{display:flex;align-items:center;gap:4px}#iconSize{width:75px}#editBar button{padding:5px 9px;width:auto}
+.layoutMode #menu,.layoutMode #shade,.layoutMode #hud>:not(.ctrl):not(#stick){display:none!important}
+.layoutMode #hud[hidden]{display:block!important}.layoutMode #hud .ctrl,.layoutMode #hud #stick{display:grid}
+.layoutMode .editing{outline:2px solid #ffd596}

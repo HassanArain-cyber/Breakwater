@@ -5,7 +5,7 @@ assert.deepEqual([...m.p.values()].map(p=>p.team),[0,1,0,1,0,1]);assert(m.start(
 const a=m.p.get(0),b=m.p.get(1);Object.assign(a,{x:0,z:8,y:0,yaw:0,pitch:0});Object.assign(b,{x:0,z:-8,y:0});assert.equal(trace(a,[b]).hit,null);
 Object.assign(a,{x:19,z:9,y:0,yaw:0,pitch:0,gun:3,ammo:4,cool:0,shield:0});Object.assign(b,{x:19,z:3,y:0,shield:0});
 m.command(a.id,{t:'input',life:a.life,yaw:0,pitch:-.08,f:true});m.tick(.025);assert.equal(b.hp,0);assert.equal(m.score[0],1);assert.equal(a.kills,1);assert.equal(a.ammo,3);
-for(let i=0;i<110;i++)m.tick(.025);assert.equal(b.hp,100);
+for(let i=0;i<110;i++)m.tick(.025);assert.equal(b.hp,120);
 m.command(a.id,{t:'input',life:a.life,yaw:0,pitch:0,r:true});for(let i=0;i<114;i++)m.tick(.025);assert.equal(a.ammo,guns[3].mag);
 Object.assign(a,{x:0,z:7,y:0});for(let i=0;i<100;i++)move(a,{z:1,yaw:0},.025);assert(a.z>=4.8&&a.z<5);
 move(a,{yaw:0,j:true},.025);assert(a.y>0);
@@ -16,7 +16,7 @@ const guest=tap.p.get(1),packet={t:'input',life:guest.life,yaw:0,pitch:0};
 tap.command(1,{...packet,f:true});tap.command(1,{...packet,f:false});tap.tick(.025);
 assert.equal(guest.shots,1);console.log('Short guest fire tap between host ticks PASS');
 
-assert.deepEqual(guns.map(g=>Math.ceil(100/g.damage)),[6,5,2,1]);
+assert.deepEqual(guns.map(g=>Math.ceil(120/g.damage)),[7,6,2,1]);
 
 for(const crouch of [false,true]){
  const target={...b,x:0,y:0,z:18,crouch,hp:100},source={...a,x:0,y:0,z:24,crouch:false,yaw:0};
@@ -27,7 +27,7 @@ for(const crouch of [false,true]){
 }
 console.log('Head, body and leg hits standing and crouched PASS');
 
-for(const [gun,bodyHits,headHits] of [[0,6,4],[1,5,4],[2,2,1],[3,1,1]]){
+for(const [gun,bodyHits,headHits] of [[0,7,4],[1,6,4],[2,2,1],[3,1,1]]){
  for(const [pitch,shots] of [[-.08,bodyHits],[0,headHits]]){
   const match=new Match(1);match.add(0,'Blue',gun);match.add(1,'Amber');match.start();
   const shooter=match.p.get(0),target=match.p.get(1);

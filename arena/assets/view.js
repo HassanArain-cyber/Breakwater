@@ -17,11 +17,14 @@ export class View{
   this.scene.add(new T.HemisphereLight(0xc9e3ff,0x66736e,1.68));
   this.sun=new T.DirectionalLight(0xffdcab,2.85);this.sun.position.set(-38,34,22);this.sun.castShadow=true;this.sun.shadow.mapSize.set(1024,1024);Object.assign(this.sun.shadow.camera,{left:-39,right:39,top:42,bottom:-42,far:130});this.sun.shadow.bias=-.0005;this.sun.shadow.normalBias=.027;this.scene.add(this.sun);
   this.actors=new Map();this.fx=[];this.nextTracer=0;
-  const tracerMaterial=new T.LineBasicMaterial({color:0xffcf82,transparent:true,opacity:.8,depthWrite:false});
-  for(let i=0;i<12;i++){
-   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(new Float32Array(6),3).setUsage(T.DynamicDrawUsage));
-   const line=new T.Line(geo,tracerMaterial);line.visible=false;line.frustumCulled=false;this.scene.add(line);this.fx.push({line,life:0});
+  const streak=new T.BoxGeometry(.042,.042,1),spark=new T.IcosahedronGeometry(.14,0);
+  for(let i=0;i<16;i++){
+   const material=new T.MeshBasicMaterial({color:0xffda82,toneMapped:false});
+   const line=new T.Mesh(streak,material),impact=new T.Mesh(spark,material);
+   line.visible=impact.visible=false;this.scene.add(line,impact);
+   this.fx.push({line,impact,from:v(),to:v(),age:1});
   }
+  this.actorTarget=v();this.cameraTarget=v();this.activeActors=new Set();
   this.kick=0;this.gait=0;this.aim=0;this.t=0;this.quality='High';this.renderScale=1;
   this.world();this.weapon=new T.Group();this.cam.add(this.weapon);this.makeWeapon(0);
   this.lobbyModel=new T.Group();this.scene.add(this.lobbyModel);this.makeModel(this.lobbyModel).then(a=>this.hero=a);
@@ -182,26 +185,33 @@ export class View{
   }
   this.flash=mesh(new T.ConeGeometry(.065,.19,7),new T.MeshBasicMaterial({color:0xffcf80,transparent:true,opacity:.88,depthWrite:false}),0,.016,long?-1.0:-.88,-Math.PI/2);this.flash.visible=false;
  }
- shot(p,end,own){if(!p)return;if(own){this.kick=1;this.flash.rotation.y=Math.random()*6;}
+ shot(p,end,own,start,impact){if(!p)return;if(own){this.kick=1;this.flash.rotation.y=Math.random()*6;}
   const fx=this.fx[this.nextTracer];this.nextTracer=(this.nextTracer+1)%this.fx.length;
-  const pos=fx.line.geometry.attributes.position,t=own?.13:.035;
-  pos.setXYZ(0,mix(p.x,end[0],t),mix(p.y+(p.crouch?1.04:1.45),end[1],t),mix(p.z,end[2],t));
-  pos.setXYZ(1,...end);pos.needsUpdate=true;fx.line.visible=true;fx.life=.075;
+  fx.from.fromArray(start||[p.x,p.y+1.45,p.z]);fx.to.fromArray(end);
+  if(own&&!this.thirdPerson){this.flash.getWorldPosition(fx.from);}
+  fx.distance=fx.from.distanceTo(fx.to);fx.travel=clamp(fx.distance/200,.05,.24);
+  fx.line.position.copy(fx.from);fx.line.lookAt(fx.to);fx.line.material.color.setHex(own?0xffdf89:0xff9558);
+  fx.impact.position.copy(fx.to).lerp(fx.from,.004);fx.impact.visible=false;fx.hasImpact=impact;fx.age=0;
  }
  frame(dt,state,id,look,active){
   this.t+=dt;this.kick=Math.max(0,this.kick-dt*9.5);
-  for(const fx of this.fx)if(fx.line.visible){fx.life-=dt;if(fx.life<=0)fx.line.visible=false;}
+  for(const fx of this.fx){if(fx.age>.5)continue;fx.age+=dt;
+   const head=Math.min(1,fx.age/fx.travel),tail=clamp((fx.age-.045)/fx.travel,0,1);
+   fx.line.visible=active&&head>tail;
+   if(fx.line.visible){fx.line.position.lerpVectors(fx.from,fx.to,(head+tail)/2);fx.line.scale.z=Math.max(.06,(head-tail)*fx.distance);}
+   fx.impact.visible=!!(active&&fx.hasImpact&&head===1&&fx.age<fx.travel+.14);
+  }
   this.weapon.visible=false;this.lobbyModel.visible=!active;
   const me=state?.p.find(p=>p.id===id),factor=1-Math.exp(-dt*17);
-  const keep=new Set();for(const p of state?.p||[]){if((p.id===id&&(!this.thirdPerson||look.ads))||!active)continue;keep.add(p.id);const a=this.actors.get(p.id)||this.actor(p);
-   a.root.visible=p.hp>0;const target=v(p.x,p.y,p.z);if(a.life!==p.life||a.root.position.distanceToSquared(target)>12){a.root.position.copy(target);a.life=p.life;}else a.root.position.lerp(target,factor);
+  const keep=this.activeActors;keep.clear();for(const p of state?.p||[]){if((p.id===id&&(!this.thirdPerson||look.ads))||!active)continue;keep.add(p.id);const a=this.actors.get(p.id)||this.actor(p);
+   a.root.visible=p.hp>0;const target=this.actorTarget.set(p.x,p.y,p.z);if(a.life!==p.life||a.root.position.distanceToSquared(target)>12){a.root.position.copy(target);a.life=p.life;}else a.root.position.lerp(target,factor);
    a.root.rotation.y+=Math.atan2(Math.sin(p.yaw-a.root.rotation.y),Math.cos(p.yaw-a.root.rotation.y))*factor;
    a.root.scale.y=mix(a.root.scale.y,p.crouch?.68:1,factor);a.tag.material.color.setHex(p.team?0xf19d78:0x74dcdd);
    if(a.body&&a.root.visible){a.run=mix(a.run,p.moving&&p.sprint?1:0,factor);a.walk=mix(a.walk,p.moving&&!p.sprint?1:0,factor);a.body.acts.Run.setEffectiveWeight(a.run);a.body.acts.Walk.setEffectiveWeight(a.walk);a.body.acts.Idle.setEffectiveWeight(Math.max(0,1-a.run-a.walk));a.body.mixer.update(dt);a.body.pose(p.pitch,p.id===id?this.kick:0);}
   }
   for(const [k,a] of this.actors)if(!keep.has(k)){a.root.visible=false;if(!state?.p.some(p=>p.id===k)){this.scene.remove(a.root);this.actors.delete(k);}}
   if(active&&me){
-   const next=v(me.x,me.y+(look.c?1.07:1.59),me.z);
+   const next=this.cameraTarget.set(me.x,me.y+(look.c?1.07:1.59),me.z);
    if(this.lastLife!==me.life||!this.wasActive){this.cam.position.copy(next);this.lastLife=me.life;}
    else this.cam.position.lerp(next,1-Math.exp(-dt*24));
    const walking=me.moving&&me.hp>0;this.gait+=walking?dt*(me.sprint?11:7.5):0;
@@ -216,6 +226,9 @@ export class View{
     this.cam.position.copy(origin).addScaledVector(back,fraction);const end=trace({...me,yaw:look.yaw,pitch:look.pitch},state.p.filter(q=>q.id!==id)).end;
     this.cam.lookAt(v(...end));this.cam.fov=67;
    }
+   const pan=look.pan||0,tilt=look.tilt||0;
+   this.cam.rotation.y+=pan;this.cam.rotation.x=clamp(this.cam.rotation.x+tilt,-1.48,1.48);
+   if(Math.abs(pan)+Math.abs(tilt)>.05)this.weapon.visible=false;
    const reload=me.reloading>0?Math.sin(Math.PI*(1-me.reloading/guns[me.gun].reload)):0;
    this.weapon.position.set(mix(.235,0,this.aim)+(walking?Math.sin(this.gait)*.012:0),mix(-.229,-.156,this.aim)-reload*.105+(walking?Math.sin(this.gait*2)*.008:Math.sin(this.t*1.8)*.004),mix(-.13,-.105,this.aim)+this.kick*.065);
    this.weapon.rotation.set(this.kick*.082-reload*.25,.02*(1-this.aim)+reload*.43,-.03*(1-this.aim)-reload*.8);
@@ -224,7 +237,7 @@ export class View{
    this.lobbyModel.position.set(.65,0,23.1);this.lobbyModel.rotation.y=3.43;this.hero?.mixer.update(dt);this.hero?.pose(-.14);
    this.cam.fov=48;this.cam.position.set(2.15+Math.sin(this.t*.1)*.16,1.34,25.85);this.cam.lookAt(1.16,1.15,22.4);
   }
-  if(this.r.shadowMap.enabled&&this.t-this.lastShadow>(this.quality==='High'?.065:.14)){this.r.shadowMap.needsUpdate=true;this.lastShadow=this.t;}
+  if(this.r.shadowMap.enabled&&this.t-this.lastShadow>(this.quality==='High'?.13:.23)){this.r.shadowMap.needsUpdate=true;this.lastShadow=this.t;}
   this.wasActive=active;if(this.lastFov!==this.cam.fov){this.cam.updateProjectionMatrix();this.lastFov=this.cam.fov;}this.r.render(this.scene,this.cam);
  }
 }

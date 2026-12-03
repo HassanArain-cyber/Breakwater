@@ -1,8 +1,9 @@
+export const MAX_HP=120;
 export const guns=[
- {name:'M4',type:'Carbine',mag:30,gap:.125,damage:18,headDamage:25,reload:1.65,zoom:47},
- {name:'AKM',type:'Assault rifle',mag:24,gap:.16,damage:20,headDamage:28,reload:1.95,zoom:46},
- {name:'M24',type:'Bolt action',mag:6,gap:.84,damage:75,headDamage:100,reload:2.05,zoom:26},
- {name:'AWM',type:'Precision rifle',mag:4,gap:1.25,damage:100,headDamage:100,reload:2.65,zoom:20}
+ {name:'M4',type:'Carbine',mag:30,gap:.125,damage:18,headDamage:30,reload:1.65,zoom:47},
+ {name:'AKM',type:'Assault rifle',mag:24,gap:.16,damage:20,headDamage:30,reload:1.95,zoom:46},
+ {name:'M24',type:'Bolt action',mag:6,gap:.84,damage:75,headDamage:120,reload:2.05,zoom:26},
+ {name:'AWM',type:'Precision rifle',mag:4,gap:1.25,damage:120,headDamage:120,reload:2.65,zoom:20}
 ];
 // Collision and rendering share the same dock plan. Dimensions are game units.
 export const blocks=[];
@@ -45,7 +46,7 @@ function rayBox(o,d,min,max){
  }return near;
 }
 export function trace(p,players){
- const cp=Math.cos(p.pitch),d=[-Math.sin(p.yaw)*cp,Math.sin(p.pitch),-Math.cos(p.yaw)*cp],o=[p.x,eye(p),p.z];let dist=85,hit=null,zone=null;
+ const cp=Math.cos(p.pitch),d=[-Math.sin(p.yaw)*cp,Math.sin(p.pitch),-Math.cos(p.yaw)*cp],o=[p.x,eye(p),p.z];let dist=d[1]<0?Math.min(85,-o[1]/d[1]):85,hit=null,zone=null;
  for(const b of blocks)dist=Math.min(dist,rayBox(o,d,[b.x-b.w/2,0,b.z-b.d/2],[b.x+b.w/2,b.h,b.z+b.d/2]));
  for(const q of players){if(q===p||q.hp<=0||q.team===p.team)continue;
   const scale=q.crouch?.68:1;
@@ -53,7 +54,7 @@ export function trace(p,players){
    const t=rayBox(o,d,[q.x-r,q.y+lo*scale,q.z-r],[q.x+r,q.y+hi*scale,q.z+r]);
    if(t<dist){hit=q;zone=part;dist=t;}
   }
- }return {hit,zone,end:o.map((n,i)=>+(n+d[i]*dist).toFixed(2))};
+ }return {hit,zone,impact:dist<85,end:o.map((n,i)=>+(n+d[i]*dist).toFixed(2))};
 }
 const safeName=s=>String(s||'Player').replace(/[\x00-\x1f<>]/g,'').trim().slice(0,16)||'Player';
 export class Match{
@@ -65,7 +66,7 @@ export class Match{
   this.p.set(id,p);this.spawn(p);return true;
  }
  spawn(p){const slots=[...this.p.values()].filter(q=>q.team===p.team),i=(Math.max(0,slots.indexOf(p))+p.deaths)%3,sign=p.team===0?1:-1;
-  Object.assign(p,{x:[0,-8,8][i]*sign,z:25.3*sign,y:0,vy:0,vx:0,vz:0,yaw:p.team?Math.PI:0,pitch:0,crouch:false,moving:false,sprint:false,hp:100,ammo:guns[p.gun].mag,cool:0,fireBuffer:0,jumpTap:false,reloadTap:false,reloading:0,respawn:0,shield:1.25,jheld:false,input:{},life:(p.life||0)+1});
+  Object.assign(p,{x:[0,-8,8][i]*sign,z:25.3*sign,y:0,vy:0,vx:0,vz:0,yaw:p.team?Math.PI:0,pitch:0,crouch:false,moving:false,sprint:false,hp:MAX_HP,ammo:guns[p.gun].mag,cool:0,fireBuffer:0,jumpTap:false,reloadTap:false,reloading:0,respawn:0,shield:1.25,jheld:false,input:{},life:(p.life||0)+1});
  }
  start(){if(this.p.size<2||new Set([...this.p.values()].map(p=>p.team)).size<2)return false;
   this.score=[0,0];this.left=300;this.phase='play';for(const p of this.p.values()){p.kills=0;p.deaths=0;this.spawn(p)}return true;}
@@ -93,7 +94,7 @@ export class Match{
    else if((u.r||p.ammo<=0)&&p.ammo<g.mag){p.reloading=g.reload;}
    else if((u.f||p.fireBuffer>0)&&p.cool<=0&&p.ammo>0){
     p.fireBuffer=0;p.cool=g.gap;p.ammo--;p.shots++;p.shield=0;
-    const {hit,end,zone}=trace(p,this.p.values());const damage=hit&&!hit.shield?(zone==='head'?g.headDamage:Math.round(g.damage*(zone==='legs'?.65:1))):0;this.notify({t:'shot',id:p.id,end,zone,damage,hit:damage>0});
+    const {hit,end,zone,impact}=trace(p,this.p.values());const damage=hit&&!hit.shield?(zone==='head'?g.headDamage:Math.round(g.damage*(zone==='legs'?.65:1))):0;this.notify({t:'shot',id:p.id,end,start:[p.x,eye(p),p.z],impact,zone,damage,hit:damage>0});
     if(hit&&!hit.shield){hit.hp=Math.max(0,hit.hp-damage);if(!hit.hp){hit.deaths++;hit.respawn=2.5;hit.moving=false;p.kills++;this.score[p.team]++;
      this.notify({t:'frag',from:p.name,to:hit.name});}}
    }
@@ -113,9 +114,15 @@ function route(p,q){const from=closest(p),to=closest(q),queue=[from],via=new Map
  for(let i=0;i<queue.length&&!via.has(to);i++){let [x,z]=grid.get(queue[i]);for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const k=gid(x+a,z+b);if(grid.has(k)&&!via.has(k)){via.set(k,queue[i]);queue.push(k)}}}
  let step=to;if(!via.has(to))return null;while(via.get(step)&&via.get(step)!==from)step=via.get(step);return grid.get(step).map(v=>v*cell);
 }
-export function botInput(p,q,time){if(!q||q.hp<=0)return {yaw:p.yaw,pitch:0};
+export function botInput(p,q,time,easy=false){if(!q||q.hp<=0)return {yaw:p.yaw,pitch:0};
  const dx=q.x-p.x,dz=q.z-p.z,yaw=Math.atan2(-dx,-dz),pitch=Math.atan2(eye(q)-.16-eye(p),Math.hypot(dx,dz));
  const canSee=trace({...p,yaw,pitch},[q]).hit;
+ if(!canSee||q.life!==p.seenLife){p.seenSince=time;p.seenLife=q.life;}
+ if(easy&&canSee){
+  p.seenSince??=time;
+  const elapsed=time-p.seenSince;
+  return {x:Math.sin(time)*.25,z:Math.hypot(dx,dz)>20?.45:0,yaw:yaw+.095*Math.sin(time*2),pitch:pitch-.035,f:elapsed>1.4&&elapsed%2.6<.32};
+ }
  if(canSee)return {x:Math.sin(time*1.7)*.55,z:Math.hypot(dx,dz)>16?.8:0,yaw:yaw+Math.sin(time*2.2)*.035,pitch,f:Math.sin(time*2.7)>.20};
  if(!p.nav||time>p.nextNav||Math.hypot(p.x-p.nav[0],p.z-p.nav[1])<.5){p.nav=route(p,q);p.nextNav=time+.65}
  return {yaw:p.nav?Math.atan2(p.x-p.nav[0],p.z-p.nav[1]):yaw,pitch:0,z:1};
